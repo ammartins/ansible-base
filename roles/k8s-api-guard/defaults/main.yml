@@ -1,0 +1,19 @@
+---
+# k8s-api-guard (W2): L4 source guard for the haproxy k8s_api frontend (tcp/6443).
+# Non-allowlisted sources get the port DROPPED (filtered) instead of
+# TCP-accepted-then-reset by haproxy's `tcp-request content reject`.
+# Separate nft table from exporter_guard so the 9100 rules are never touched.
+#
+# Allowlist == haproxy ACL k8s_api_src (ansible-acme roles/acme/files/haproxy-myD1.cfg)
+# plus loopback. 192.168.122.0/24 = k8s node VMs / ArgoCD; 188.142.14.189 =
+# coordinator/kubectl gateway; 95.168.174.67 = second allowlisted caller.
+k8s_api_guard_ports: [6443]
+k8s_api_guard_allowed_sources:
+  - 127.0.0.0/8
+  - 188.142.14.189
+  - 95.168.174.67
+  - 192.168.122.0/24
+# Wide prefixes that are explicitly acceptable (required by the allowlist).
+k8s_api_guard_wide_ok:
+  - 127.0.0.0/8
+  - 192.168.122.0/24

@@ -1,0 +1,38 @@
+---
+- name: Refuse catch-all / wide allowlist sources
+  assert:
+    that:
+      - k8s_api_guard_allowed_sources | length > 0
+      - item in k8s_api_guard_wide_ok or ('/' not in item) or ((item.split('/')[1] | int) > 24)
+      - not (item is match('^0\.0\.0\.0'))
+    fail_msg: "k8s-api-guard: refusing wide/catch-all source {{ item }}"
+  loop: "{{ k8s_api_guard_allowed_sources }}"
+
+- name: Assert the cluster node network can never be locked out
+  assert:
+    that:
+      - "'192.168.122.0/24' in k8s_api_guard_allowed_sources"
+      - "'127.0.0.0/8' in k8s_api_guard_allowed_sources"
+    fail_msg: "k8s-api-guard: allowlist must keep 192.168.122.0/24 and 127.0.0.0/8"
+
+- name: Validate ruleset syntax before installing
+  template:
+    src: k8s-api-guard.nft.j2
+    dest: /etc/k8s-api-guard.nft
+    mode: "0644"
+    validate: /usr/sbin/nft -c -f %s
+  notify: Reload k8s-api-guard
+
+- name: Install k8s-api-guard unit
+  template:
+    src: k8s-api-guard.service.j2
+    dest: /etc/systemd/system/k8s-api-guard.service
+    mode: "0644"
+  notify: Reload k8s-api-guard
+
+- name: Enable and start k8s-api-guard
+  systemd:
+    name: k8s-api-guard
+    enabled: true
+    state: started
+    daemon_reload: true

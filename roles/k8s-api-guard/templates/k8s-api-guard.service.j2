@@ -1,0 +1,13 @@
+[Unit]
+Description=W2 nftables source guard for k8s API (tcp/6443)
+After=network-pre.target
+Before=network.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/sbin/nft -f /etc/k8s-api-guard.nft
+ExecStop=/usr/sbin/nft delete table inet k8s_api_guard
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,12 @@
+# W2: L4 source guard for k8s API tcp/6443 on myD1 only (myD2/others untouched).
+# Non-allowlisted sources are dropped instead of accepted-then-reset by haproxy.
+#   ansible-playbook -i hosts playbooks/w2-k8s-api-guard.yml --syntax-check
+#   ANSIBLE_FORKS=1 ansible-playbook -i hosts playbooks/w2-k8s-api-guard.yml --limit myD1 --check --diff
+- name: W2 - myD1 k8s API (6443) source guard
+  hosts: "myD1"
+  become: true
+  vars:
+    k8s_api_guard_ports: [6443]
+    k8s_api_guard_allowed_sources: [127.0.0.0/8, 188.142.14.189, 95.168.174.67, 192.168.122.0/24]
+  roles:
+    - role: ../roles/k8s-api-guard

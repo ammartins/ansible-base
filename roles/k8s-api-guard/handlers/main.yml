@@ -1,0 +1,6 @@
+---
+- name: Reload k8s-api-guard
+  systemd:
+    name: k8s-api-guard
+    state: restarted
+    daemon_reload: true
