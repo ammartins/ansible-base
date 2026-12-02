@@ -1,0 +1,9 @@
+[Unit]
+Description=Nightly LLDAP SQLite backup
+
+[Timer]
+OnCalendar={{ lldap_backup_oncalendar }}
+Persistent=true
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,24 @@
+[Unit]
+Description=LLDAP lightweight LDAP server
+After=network-online.target lldap-guard.service
+Wants=network-online.target lldap-guard.service
+
+[Service]
+Type=simple
+User={{ lldap_user }}
+Group={{ lldap_group }}
+WorkingDirectory={{ lldap_install_dir }}/current
+EnvironmentFile={{ lldap_conf_dir }}/lldap.env
+ExecStart={{ lldap_install_dir }}/current/lldap run --config-file {{ lldap_conf_dir }}/lldap_config.toml
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+CapabilityBoundingSet=CAP_NET_BIND_SERVICE
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths={{ lldap_data_dir }}
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

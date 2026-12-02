@@ -1,0 +1,26 @@
+---
+- name: Validate required variables
+  ansible.builtin.assert:
+    that:
+      - lldap_jwt_secret | length >= 32
+      - lldap_key_seed | length >= 16
+      - lldap_admin_password | length >= 12
+      - lldap_tls_mode in ['selfsigned', 'provided']
+    fail_msg: >-
+      lldap_jwt_secret (>=32), lldap_key_seed (>=16) and lldap_admin_password (>=12)
+      must be supplied from vault / -e @file (see roles/lldap/README.md).
+    quiet: true
+  no_log: true
+
+- name: Install and configure
+  ansible.builtin.include_tasks: install.yml
+- name: TLS
+  ansible.builtin.include_tasks: tls.yml
+- name: Configure and start service
+  ansible.builtin.include_tasks: service.yml
+- name: Firewall guard
+  ansible.builtin.include_tasks: firewall.yml
+  when: lldap_guard_enabled
+- name: Backup job
+  ansible.builtin.include_tasks: backup.yml
+  when: lldap_backup_enabled

@@ -1,0 +1,12 @@
+---
+- name: Restart lldap
+  ansible.builtin.systemd:
+    name: lldap
+    state: restarted
+    daemon_reload: true
+
+- name: Reload lldap-guard
+  ansible.builtin.systemd:
+    name: lldap-guard
+    state: restarted
+    daemon_reload: true

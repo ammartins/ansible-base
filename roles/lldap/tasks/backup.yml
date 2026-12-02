@@ -1,0 +1,23 @@
+---
+- name: Backup script
+  ansible.builtin.template:
+    src: lldap-backup.sh.j2
+    dest: /usr/local/sbin/lldap-backup.sh
+    owner: root
+    group: root
+    mode: "0750"
+
+- name: Backup service and timer
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "/etc/systemd/system/{{ item }}"
+    mode: "0644"
+  loop: [lldap-backup.service, lldap-backup.timer]
+
+- name: Enable backup timer
+  ansible.builtin.systemd:
+    name: lldap-backup.timer
+    enabled: true
+    state: started
+    daemon_reload: true
+  when: not ansible_check_mode

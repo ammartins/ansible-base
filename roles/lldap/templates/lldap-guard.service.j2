@@ -1,0 +1,13 @@
+[Unit]
+Description=nftables source guard for LLDAP ports
+After=network-pre.target
+Before=network.target lldap.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/sbin/nft -f /etc/lldap-guard.nft
+ExecStop=/usr/sbin/nft delete table inet lldap_guard
+
+[Install]
+WantedBy=multi-user.target

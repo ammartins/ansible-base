@@ -1,0 +1,59 @@
+---
+- name: Install helper packages
+  ansible.builtin.apt:
+    name: [sqlite3, openssl, ca-certificates, nftables]
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Create lldap group
+  ansible.builtin.group:
+    name: "{{ lldap_group }}"
+    system: true
+
+- name: Create lldap user
+  ansible.builtin.user:
+    name: "{{ lldap_user }}"
+    group: "{{ lldap_group }}"
+    system: true
+    shell: /usr/sbin/nologin
+    home: "{{ lldap_data_dir }}"
+    create_home: false
+
+- name: Create directories
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    owner: "{{ item.owner }}"
+    group: "{{ item.group }}"
+    mode: "{{ item.mode }}"
+  loop:
+    - { path: "{{ lldap_install_dir }}", owner: root, group: root, mode: "0755" }
+    - { path: "{{ lldap_conf_dir }}", owner: root, group: "{{ lldap_group }}", mode: "0750" }
+    - { path: "{{ lldap_data_dir }}", owner: "{{ lldap_user }}", group: "{{ lldap_group }}", mode: "0750" }
+    - { path: "{{ lldap_backup_dir }}", owner: root, group: root, mode: "0700" }
+  loop_control:
+    label: "{{ item.path }}"
+
+- name: Download the pinned release (sha256 verified)
+  ansible.builtin.get_url:
+    url: "{{ lldap_release_url }}"
+    dest: "/var/tmp/lldap-{{ lldap_version }}-{{ lldap_arch }}.tar.gz"
+    checksum: "sha256:{{ lldap_release_sha256 }}"
+    mode: "0644"
+
+- name: Unpack into a versioned directory
+  ansible.builtin.unarchive:
+    src: "/var/tmp/lldap-{{ lldap_version }}-{{ lldap_arch }}.tar.gz"
+    dest: "{{ lldap_install_dir }}"
+    remote_src: true
+    creates: "{{ lldap_install_dir }}/{{ lldap_arch }}-lldap/lldap"
+    owner: root
+    group: root
+
+- name: Point current at the pinned version (rollback = repoint)
+  ansible.builtin.file:
+    src: "{{ lldap_install_dir }}/{{ lldap_arch }}-lldap"
+    dest: "{{ lldap_install_dir }}/current"
+    state: link
+  notify: Restart lldap

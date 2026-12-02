@@ -1,0 +1,27 @@
+---
+# Dedicated nft table (like exporter-guard); validated with nft -c before install.
+# SSH (831), HAProxy and OpenSearch are not matched by any rule here.
+- name: Install guard ruleset (syntax-checked)
+  ansible.builtin.template:
+    src: lldap-guard.nft.j2
+    dest: /etc/lldap-guard.nft
+    owner: root
+    group: root
+    mode: "0644"
+    validate: /usr/sbin/nft -c -f %s
+  notify: Reload lldap-guard
+
+- name: Install guard unit
+  ansible.builtin.template:
+    src: lldap-guard.service.j2
+    dest: /etc/systemd/system/lldap-guard.service
+    mode: "0644"
+  notify: Reload lldap-guard
+
+- name: Enable and start guard
+  ansible.builtin.systemd:
+    name: lldap-guard
+    enabled: true
+    state: started
+    daemon_reload: true
+  when: not ansible_check_mode

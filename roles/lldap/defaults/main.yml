@@ -1,0 +1,61 @@
+---
+# --- release (pinned + checksum verified) ---------------------------------
+lldap_version: "0.6.3"
+lldap_arch: amd64
+lldap_release_url: "https://github.com/lldap/lldap/releases/download/v{{ lldap_version }}/{{ lldap_arch }}-lldap.tar.gz"
+# sha256 of amd64-lldap.tar.gz for v0.6.3 (GitHub release digest, re-verified by download).
+# Changing lldap_version REQUIRES updating this value.
+lldap_release_sha256: "e80b50ef39be61de9f1d75182b1e1fa5d82c672261c7e34fd8ffec5455ed3883"
+
+# --- identity / paths -------------------------------------------------------
+lldap_user: lldap
+lldap_group: lldap
+lldap_install_dir: /opt/lldap
+lldap_conf_dir: /etc/lldap
+lldap_data_dir: /var/lib/lldap
+lldap_backup_dir: /var/backups/lldap
+
+# --- service ----------------------------------------------------------------
+lldap_base_dn: "dc=example,dc=org"        # override per site (cannot be changed later without re-init)
+lldap_admin_username: admin
+# Plain LDAP cannot be switched off in 0.6.x; it is bound to loopback only (and nft-dropped from outside).
+lldap_ldap_host: "127.0.0.1"
+lldap_ldap_port: 3890
+lldap_ldaps_host: "0.0.0.0"
+lldap_ldaps_port: 636
+lldap_http_host: "127.0.0.1"               # web UI: loopback only. Reach it via `ssh -L 17170:127.0.0.1:17170`
+lldap_http_port: 17170
+lldap_http_url: "http://127.0.0.1:{{ lldap_http_port }}"
+lldap_verbose: false
+
+# --- secrets: MUST come from vault / -e @file; never commit real values ------
+lldap_jwt_secret: ""
+lldap_key_seed: ""
+lldap_admin_password: ""
+
+# --- TLS ---------------------------------------------------------------------
+# selfsigned: private CA generated on the host (default); apps trust {{ lldap_tls_dir }}/ca.pem
+# provided:   copy PEMs from the controller (e.g. a Let's Encrypt lineage fullchain/privkey)
+lldap_tls_mode: selfsigned
+lldap_tls_dir: /etc/lldap/tls
+lldap_tls_ca_key_dir: /etc/lldap/ca-private   # CA key: root only, never readable by lldap
+lldap_tls_days: 825
+lldap_tls_org: myD2
+lldap_tls_cn: "{{ inventory_hostname }}"
+lldap_tls_sans: ["IP:95.168.174.67"]          # extra SANs; add DNS:<name> when a DNS name exists
+lldap_tls_cert_src: ""                        # provided mode only (controller paths)
+lldap_tls_key_src: ""
+
+# --- firewall (dedicated nft table, same mechanism as roles/exporter-guard) ---
+lldap_guard_enabled: true
+# Verified 2026-12-02: k8s pods egress to the internet as 95.168.169.75 (myD1 masquerade) - same as myD1.
+lldap_allowed_sources:
+  - 127.0.0.0/8
+  - 95.168.169.75     # myD1 itself AND the K8s cluster (SNAT through myD1)
+lldap_guard_ports: [636]                      # world-dropped unless source in allow list
+lldap_guard_local_only_ports: [389, 17170]    # dropped for every non-loopback interface
+
+# --- backup -----------------------------------------------------------------
+lldap_backup_enabled: true
+lldap_backup_retention_days: 14
+lldap_backup_oncalendar: "*-*-* 02:30:00"
