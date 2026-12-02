@@ -1,0 +1,11 @@
+---
+galaxy_info:
+  role_name: lldap
+  author: ammartins
+  description: LLDAP (lightweight LDAP + web UI) from the official release binary, LDAPS only, nftables source guard
+  license: MIT
+  min_ansible_version: "2.15"
+  platforms:
+    - name: Ubuntu
+      versions: [all]
+dependencies: []

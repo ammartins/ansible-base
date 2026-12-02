@@ -1,0 +1,3 @@
+subjectAltName = {{ (['DNS:localhost', 'IP:127.0.0.1', 'DNS:' ~ lldap_tls_cn] + lldap_tls_sans) | join(',') }}
+extendedKeyUsage = serverAuth
+basicConstraints = CA:FALSE

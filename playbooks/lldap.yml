@@ -1,0 +1,18 @@
+# LLDAP on myD2 (LDAPS 636 only from myD1 + K8s egress; web UI loopback only).
+# Secrets (lldap_jwt_secret, lldap_key_seed, lldap_admin_password) via vault file, never committed:
+#   ansible-playbook -i hosts playbooks/lldap.yml --check --diff --limit myD2 \
+#     -e @<vault file> --ask-vault-pass
+# Apply only after explicit human approval: same command without --check.
+- name: LLDAP
+  hosts: myD2
+  connection: ssh
+  remote_user: antonio
+  become: true
+  gather_facts: true
+  vars:
+    ansible_ssh_private_key_file: ~/.ssh/id_ed25519_myd2_ops
+  tags: lldap
+  # On a fresh host --check cannot create dirs/users, so later tasks that depend on them
+  # error out; tolerate that in check mode only (real runs still fail hard).
+  roles:
+    - { role: ../roles/lldap, ignore_errors: "{{ ansible_check_mode }}" }

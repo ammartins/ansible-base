@@ -1,0 +1,11 @@
+#!/bin/bash
+# Managed by Ansible (role lldap). Consistent online copy of the LLDAP SQLite DB.
+set -euo pipefail
+umask 077
+dest="{{ lldap_backup_dir }}"
+stamp=$(date -u +%Y%m%dT%H%M%SZ)
+tmp="$dest/.users-$stamp.db"
+/usr/bin/sqlite3 "{{ lldap_data_dir }}/users.db" ".backup '$tmp'"
+gzip -c "$tmp" > "$dest/users-$stamp.db.gz"
+rm -f "$tmp"
+find "$dest" -maxdepth 1 -name 'users-*.db.gz' -mtime +{{ lldap_backup_retention_days }} -delete

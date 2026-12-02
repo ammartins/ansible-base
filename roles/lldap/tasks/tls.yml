@@ -1,0 +1,90 @@
+---
+# selfsigned: private CA + server cert, generated only when missing (creates:), so re-runs
+# change nothing. Renewal: delete server.pem (leaf) and re-run; see README.
+- name: Create TLS directories
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    owner: root
+    group: "{{ item.group }}"
+    mode: "{{ item.mode }}"
+  loop:
+    - { path: "{{ lldap_tls_dir }}", group: "{{ lldap_group }}", mode: "0750" }
+    - { path: "{{ lldap_tls_ca_key_dir }}", group: root, mode: "0700" }
+  loop_control:
+    label: "{{ item.path }}"
+
+- name: Self-signed CA and server certificate
+  when: lldap_tls_mode == 'selfsigned'
+  block:
+    - name: Write SAN extension file
+      ansible.builtin.template:
+        src: san.ext.j2
+        dest: "{{ lldap_tls_ca_key_dir }}/san.ext"
+        owner: root
+        group: root
+        mode: "0600"
+
+    - name: Generate CA key (root only)
+      ansible.builtin.command:
+        argv: [openssl, genpkey, -algorithm, RSA, -pkeyopt, "rsa_keygen_bits:4096",
+               -out, "{{ lldap_tls_ca_key_dir }}/ca-key.pem"]
+        creates: "{{ lldap_tls_ca_key_dir }}/ca-key.pem"
+
+    - name: Generate server key
+      ansible.builtin.command:
+        argv: [openssl, genpkey, -algorithm, RSA, -pkeyopt, "rsa_keygen_bits:3072",
+               -out, "{{ lldap_tls_dir }}/server-key.pem"]
+        creates: "{{ lldap_tls_dir }}/server-key.pem"
+
+    - name: Create CA certificate (distribute ca.pem to clients)
+      ansible.builtin.command:
+        cmd: >-
+          openssl req -x509 -new -key {{ lldap_tls_ca_key_dir }}/ca-key.pem
+          -days {{ lldap_tls_days }} -subj "/O={{ lldap_tls_org }}/CN=lldap-ca"
+          -addext "basicConstraints=critical,CA:TRUE"
+          -addext "keyUsage=critical,keyCertSign,cRLSign"
+          -out {{ lldap_tls_dir }}/ca.pem
+        creates: "{{ lldap_tls_dir }}/ca.pem"
+
+    - name: Sign the server certificate
+      ansible.builtin.shell:
+        cmd: >-
+          openssl req -new -key {{ lldap_tls_dir }}/server-key.pem
+          -subj '/O={{ lldap_tls_org }}/CN={{ lldap_tls_cn }}' -out /run/lldap-server.csr &&
+          openssl x509 -req -in /run/lldap-server.csr -CA {{ lldap_tls_dir }}/ca.pem
+          -CAkey {{ lldap_tls_ca_key_dir }}/ca-key.pem -CAcreateserial
+          -CAserial {{ lldap_tls_ca_key_dir }}/ca.srl -sha256 -days {{ lldap_tls_days }}
+          -extfile {{ lldap_tls_ca_key_dir }}/san.ext -out {{ lldap_tls_dir }}/server.pem &&
+          rm -f /run/lldap-server.csr
+        creates: "{{ lldap_tls_dir }}/server.pem"
+      notify: Restart lldap
+
+- name: Copy provided certificate and key
+  when: lldap_tls_mode == 'provided'
+  ansible.builtin.copy:
+    src: "{{ item.src }}"
+    dest: "{{ lldap_tls_dir }}/{{ item.dest }}"
+    owner: root
+    group: "{{ lldap_group }}"
+    mode: "{{ item.mode }}"
+  loop:
+    - { src: "{{ lldap_tls_cert_src }}", dest: server.pem, mode: "0644" }
+    - { src: "{{ lldap_tls_key_src }}", dest: server-key.pem, mode: "0640" }
+  loop_control:
+    label: "{{ item.dest }}"
+  no_log: true
+  notify: Restart lldap
+
+- name: Tighten modes on generated TLS files
+  ansible.builtin.file:
+    path: "{{ lldap_tls_dir }}/{{ item.name }}"
+    owner: root
+    group: "{{ lldap_group }}"
+    mode: "{{ item.mode }}"
+  loop:
+    - { name: server.pem, mode: "0644" }
+    - { name: server-key.pem, mode: "0640" }
+  loop_control:
+    label: "{{ item.name }}"
+  when: not ansible_check_mode
