@@ -1,0 +1,15 @@
+---
+# Nextcloud abuse jail (hardening sync 2026-12-10). Parses HAProxy per-request
+# log lines for backend nextcloud_backend with status 401/429 on auth-ish URIs.
+# Runtime bans are NOT managed here (bans are state, not config).
+myd2_nextcloud_fail2ban_logpath: /var/log/haproxy.log
+myd2_nextcloud_fail2ban_findtime: 10m
+myd2_nextcloud_fail2ban_maxretry: 10
+myd2_nextcloud_fail2ban_bantime: 24h
+# Never ban: loopback, tailnet CGNAT, owner home, the host itself, owner tailnet.
+# Extends the fleet-wide fail2ban_ignore_ip (group_vars/all-machines.yml).
+myd2_nextcloud_fail2ban_extra_ignore_ip:
+  - "{{ tailnet_cgnat_cidr }}"
+  - "{{ myd2_public_ip }}"
+  - "{{ tailnet_admin_client_ip }}"
+myd2_nextcloud_fail2ban_ignore_ip: "{{ (fail2ban_ignore_ip | default(['127.0.0.1/8', '::1'])) + myd2_nextcloud_fail2ban_extra_ignore_ip }}"

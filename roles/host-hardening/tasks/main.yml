@@ -1,0 +1,108 @@
+---
+# See defaults/main.yml. Order: sudoers first (so a removed group never keeps
+# privileges), accounts, shells, services, URBackup, MySQL bind.
+
+- name: Refuse to remove protected accounts
+  ansible.builtin.assert:
+    that: (host_hardening_users_absent | intersect(host_hardening_protected_users)) | length == 0
+    fail_msg: "host_hardening_users_absent contains a protected account"
+    quiet: true
+
+- name: Remove passwordless-sudo lines of retired groups
+  ansible.builtin.lineinfile:
+    dest: /etc/sudoers
+    state: absent
+    regexp: '^%{{ item }}\s'
+    validate: 'visudo -cf %s'
+  loop: "{{ host_hardening_sudoers_groups_absent }}"
+
+- name: Retired accounts are absent (home directories are kept)
+  ansible.builtin.user:
+    name: "{{ item }}"
+    state: absent
+    remove: false
+  loop: "{{ host_hardening_users_absent }}"
+
+- name: Retired per-user groups are absent
+  ansible.builtin.group:
+    name: "{{ item }}"
+    state: absent
+  loop: "{{ host_hardening_users_absent }}"
+
+- name: Look up system users that must be nologin
+  ansible.builtin.getent:
+    database: passwd
+    key: "{{ item }}"
+    fail_key: false
+  loop: "{{ host_hardening_nologin_users }}"
+  register: host_hardening_nologin_lookup
+  check_mode: false
+
+- name: Service accounts have no login shell
+  ansible.builtin.user:
+    name: "{{ item.item }}"
+    shell: "{{ host_hardening_nologin_shell }}"
+  loop: "{{ host_hardening_nologin_lookup.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+  when: item.ansible_facts.getent_passwd[item.item] is not none
+
+- name: Unneeded services are stopped and disabled
+  ansible.builtin.systemd:
+    name: "{{ item }}"
+    state: stopped
+    enabled: false
+  loop: "{{ host_hardening_services_disabled }}"
+  register: host_hardening_svc
+  failed_when:
+    - host_hardening_svc.failed | default(false)
+    - "'Could not find' not in (host_hardening_svc.msg | default(''))"
+    - "'not found' not in (host_hardening_svc.msg | default(''))"
+
+- name: URBackup client purge
+  when: host_hardening_urbackup_purge
+  block:
+    - name: URBackup client services stopped and disabled
+      ansible.builtin.systemd:
+        name: "{{ item }}"
+        state: stopped
+        enabled: false
+      loop: "{{ host_hardening_urbackup_services }}"
+      register: host_hardening_ub_svc
+      failed_when:
+        - host_hardening_ub_svc.failed | default(false)
+        - "'Could not find' not in (host_hardening_ub_svc.msg | default(''))"
+        - "'not found' not in (host_hardening_ub_svc.msg | default(''))"
+
+    - name: URBackup client packages purged
+      ansible.builtin.apt:
+        name: "{{ host_hardening_urbackup_packages }}"
+        state: absent
+        purge: true
+
+    - name: Find leftover URBackup rc.d links
+      ansible.builtin.find:
+        paths: [/etc/rc0.d, /etc/rc1.d, /etc/rc2.d, /etc/rc3.d, /etc/rc4.d, /etc/rc5.d, /etc/rc6.d, /etc/rcS.d]
+        patterns: "*urbackup*"
+        file_type: any
+        follow: false
+      register: host_hardening_ub_links
+
+    - name: URBackup rc.d links, binaries and config are gone
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop: "{{ (host_hardening_ub_links.files | map(attribute='path') | list) + host_hardening_urbackup_paths }}"
+
+    - name: Reload systemd after removing the unit
+      ansible.builtin.systemd:
+        daemon_reload: true
+      when: not ansible_check_mode
+
+- name: MySQL binds to the configured address only
+  ansible.builtin.lineinfile:
+    path: "{{ host_hardening_mysql_config }}"
+    regexp: '^\s*bind-address\s*='
+    line: "bind-address = {{ host_hardening_mysql_bind_address }}"
+  notify: Restart mysql (host-hardening)
+  when: host_hardening_mysql_bind_address | length > 0

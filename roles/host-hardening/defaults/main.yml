@@ -1,0 +1,55 @@
+---
+# host-hardening: codifies the manual hardening applied 2026-12-10 on myvm1,
+# myD2 and myvm6 (users, sudoers, shells, postfix, URBackup client, MySQL bind).
+# Every task is declarative ("absent" / "disabled") so re-running is a no-op on
+# an already-hardened host. Everything defaults to "do nothing"; per-host values
+# live in host_vars/ (myvm1.yml, myD2.yml, myvm6.yml).
+
+# Local accounts that must not exist. Removed WITHOUT deleting the home
+# directory (remove: false): the live deletions archived homes first, and a
+# converge must never destroy data. Accounts below are refused regardless.
+host_hardening_users_absent: []
+host_hardening_protected_users:
+  - root
+  - antonio
+
+# Groups whose passwordless-sudo line (%<group> ...) must be gone from
+# /etc/sudoers.
+host_hardening_sudoers_groups_absent: []
+
+# Existing system users whose login shell must be nologin (skipped when the
+# user does not exist).
+host_hardening_nologin_users: []
+host_hardening_nologin_shell: /usr/sbin/nologin
+
+# Services that must be stopped AND disabled (tolerates a missing unit).
+host_hardening_services_disabled: []
+
+# URBackup client purge (built from source on this fleet, see
+# roles/base/tasks/urbackup.yaml, plus a packaged variant just in case).
+host_hardening_urbackup_purge: false
+host_hardening_urbackup_services:
+  - urbackupclientbackend
+  - urbackup-client
+host_hardening_urbackup_packages:
+  - urbackup-client
+  - urbackup-client-headless
+# Best-effort paths for a `make install` of urbackup-client 2.5.x with
+# --enable-headless (NOT re-verified on the hosts; absent paths are no-ops).
+host_hardening_urbackup_paths:
+  - /etc/systemd/system/urbackupclientbackend.service
+  - /lib/systemd/system/urbackupclientbackend.service
+  - /etc/init.d/urbackupclientbackend
+  - /etc/default/urbackupclient
+  - /usr/local/sbin/urbackupclientbackend
+  - /usr/local/bin/urbackupclientctl
+  - /usr/local/etc/urbackup
+  - /usr/local/var/urbackup
+  - /etc/supervisor/conf.d/urbackup.conf
+
+# MySQL bind-address (empty = leave alone). myvm1: tailnet IP only.
+host_hardening_mysql_bind_address: ""
+host_hardening_mysql_config: /etc/mysql/mysql.conf.d/mysqld.cnf
+host_hardening_mysql_service: mysql
+# Restart MySQL when bind-address changes. Only fires on a real change.
+host_hardening_mysql_restart_on_change: true

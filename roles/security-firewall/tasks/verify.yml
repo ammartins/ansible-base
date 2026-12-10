@@ -5,8 +5,8 @@
 #   * the DB ports are source-restricted (NOT allowed from Any / 0.0.0.0/0)
 #
 # `ufw status verbose` table format (one line per rule):
-#   831/tcp    ALLOW IN    188.142.14.189
-#   3306/tcp   ALLOW IN    95.168.169.75
+#   831/tcp    ALLOW IN    <owner_home_ip>
+#   3306/tcp   ALLOW IN    <myd1_public_ip>
 # A DB port open to everyone would appear as `3306/tcp  ALLOW IN  Anywhere`,
 # which we explicitly refuse.
 

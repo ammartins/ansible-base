@@ -2,3 +2,34 @@
 # myD2 SSH access (port 831, dedicated ops key).
 ansible_user: antonio
 ansible_ssh_private_key_file: ~/.ssh/id_ed25519_myd2_ops
+
+# ---------------------------------------------------------------------------
+# Hardening sync 2026-12-10 (manual changes verified live, now codified).
+# Public IP <myd2_public_ip>; tailnet IP below.
+# ---------------------------------------------------------------------------
+
+# ufw was inactive; now default-deny + tailscale0 + public 8404 (HAProxy
+# metrics), 80/443 (Nextcloud), v4+v6. SSH is reachable via the tailnet only.
+security_firewall_ssh_ports: [831]
+security_firewall_ssh_sources: []
+security_firewall_allow_tailscale: true
+security_firewall_public_tcp_ports: [8404, 80, 443]
+security_firewall_mysql_enabled: false
+security_firewall_postgres_enabled: false
+security_firewall_postgres_bind_restrict: false
+security_firewall_exporter_enabled: false
+
+# host-hardening: homes archived on the host in /root/removed-users-20261210/.
+# URBackup was never installed on myD2, so no purge.
+host_hardening_users_absent: [lucas, youtrack]
+host_hardening_sudoers_groups_absent: [lucas]
+host_hardening_services_disabled: [postfix]
+
+# node_exporter (supervisor, roles/base) binds the tailnet IP only.
+node_exporter_listen_address: "{{ myd2_tailnet_ip }}"
+
+# OpenSearch Dashboards binds the tailnet IP and talks to OpenSearch on it
+# (OpenSearch itself: group_vars/opensearch.yml).
+opensearch_dashboards_server_host: "{{ myd2_tailnet_ip }}"
+opensearch_dashboards_opensearch_hosts:
+  - "https://{{ myd2_tailnet_ip }}:9200"

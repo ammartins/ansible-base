@@ -1,22 +1,30 @@
 ---
 # OpenSearch on myD2: bind to myD2's external IP so the K8s nodes can reach it.
 #
-# The 192.168.122.0/24 subnet is myD1's K8s node virbr0 — myD2 cannot
-# reach it directly (different physical segment, IP conflict on 192.168.122.1).
-# Instead, OpenSearch binds to myD2's external IP (95.168.174.67) and the K8s
+# The <k8s_vm_subnet> subnet is myD1's K8s node virbr0 — myD2 cannot
+# reach it directly (different physical segment, IP conflict on <k8s_vm_gateway_ip>).
+# Instead, OpenSearch binds to myD2's external IP (<myd2_public_ip>) and the K8s
 # nodes connect over the external network.
 #
 # The nftables rule in roles/opensearch/tasks/firewall.yml restricts
 # 9200/9300 to the K8s node source IPs + the internal subnet only.
-opensearch_network_host: 95.168.174.67
+#
+# 2026-12-10 hardening: OpenSearch now binds myD2's TAILNET IP (live backup
+# *.bak-20261210 on the host); it is no longer reachable on <myd2_public_ip>.
+# The paragraph above describes the pre-hardening layout.
+opensearch_network_host: "{{ myd2_tailnet_ip }}"
 opensearch_allow_nonloopback: true
-opensearch_k8s_subnet: 192.168.122.0/24
+opensearch_k8s_subnet: "{{ k8s_vm_subnet }}"
 # Additional source subnets allowed to reach OpenSearch (K8s nodes connect
 # via their external IPs after NAT/routing through the network).
 opensearch_extra_source_subnets:
-  - "95.168.0.0/16"
-# The fluent-bit DaemonSet connects to 95.168.174.67:9200 — include it in
+  - "{{ provider_public_subnet }}"
+  # Tailnet (CGNAT range): without this the nftables drop rule for 9200/9300
+  # would also block tailnet clients now that OpenSearch binds a tailnet IP.
+  - "{{ tailnet_cgnat_cidr }}"
+# The fluent-bit DaemonSet connects to <myd2_public_ip>:9200 — include it in
 # the cert SANs so TLS verification works.
 opensearch_tls_extra_sans:
-  - "IP:95.168.174.67"
-  - "IP:192.168.122.1"
+  - "IP:{{ myd2_public_ip }}"
+  - "IP:{{ myd2_tailnet_ip }}"
+  - "IP:{{ k8s_vm_gateway_ip }}"

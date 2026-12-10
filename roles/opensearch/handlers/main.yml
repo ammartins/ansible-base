@@ -15,5 +15,5 @@
 - name: Persist virbr0 K8s address
   ansible.builtin.debug:
     msg: >-
-      NOTE: virbr0 address 192.168.122.1/24 is not persisted across reboots.
+      NOTE: virbr0 address {{ k8s_vm_gateway_ip }}/24 is not persisted across reboots.
       Add it to /etc/network/interfaces or netplan for durability.

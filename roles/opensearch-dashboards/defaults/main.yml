@@ -22,7 +22,7 @@ opensearch_dashboards_server_port: 5601
 # --- OpenSearch backend ------------------------------------------------------
 # The OpenSearch nodes Dashboards connects to (usually the same host).
 opensearch_dashboards_opensearch_hosts:
-  - "https://95.168.174.67:9200"
+  - "https://{{ myd2_public_ip }}:9200"
 opensearch_dashboards_opensearch_username: "admin"
 # Must come from ansible-vault.
 opensearch_dashboards_opensearch_password: ""

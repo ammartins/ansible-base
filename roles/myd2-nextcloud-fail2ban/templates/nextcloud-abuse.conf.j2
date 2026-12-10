@@ -1,0 +1,12 @@
+# {{ ansible_managed }}
+# Bans clients that hammer Nextcloud auth endpoints (401/429 via HAProxy log).
+[haproxy-nextcloud]
+enabled  = true
+filter   = haproxy-nextcloud
+backend  = auto
+logpath  = {{ myd2_nextcloud_fail2ban_logpath }}
+port     = http,https
+findtime = {{ myd2_nextcloud_fail2ban_findtime }}
+maxretry = {{ myd2_nextcloud_fail2ban_maxretry }}
+bantime  = {{ myd2_nextcloud_fail2ban_bantime }}
+ignoreip = {{ myd2_nextcloud_fail2ban_ignore_ip | join(' ') }}

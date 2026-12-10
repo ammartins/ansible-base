@@ -22,8 +22,11 @@
 # source host (dev app from KPN, apps from myD1, backups from myD2, AWX from
 # myD1).
 
+# 2026-12-10: also enforces the hardened ufw state on myD2 (was inactive) and
+# myvm6 (tailnet-only SSH). Per-host values live in host_vars/ (myvm1, myD2,
+# myvm6); the hosts are reached over the tailnet (see the hosts file).
 - name: W1.1/W1.2 - restrict public DBs behind a source-restricted firewall
-  hosts: "myvm1"
+  hosts: "myvm1:myD2:myvm6"
   connection: ssh
   gather_facts: "true"
   user: root

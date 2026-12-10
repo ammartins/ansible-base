@@ -1,0 +1,5 @@
+---
+- name: Restart fail2ban (myd2 nextcloud jail)
+  ansible.builtin.systemd:
+    name: fail2ban
+    state: restarted

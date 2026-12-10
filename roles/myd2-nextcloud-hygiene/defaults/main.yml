@@ -1,2 +1,20 @@
 ---
-myd2_unused_phpfpm: php8.5-fpm   # nginx upstream php-handler -> /run/php/php8.4-fpm.sock
+# nginx (Nextcloud) vhost(s) are checked here. Since 2026-12-10 the vhost is
+# cloud.chilicongraphics.com (listen 127.0.0.1:9099 + [::1]:9099, root
+# /backups/nextcloud), no longer a file called "nextcloud".
+myd2_nginx_sites_dir: /etc/nginx/sites-enabled
+myd2_nginx_loopback_port: 9099
+
+# PHP-FPM pools that must run (2026-12-10: 8.4 and 8.6) / must stay stopped.
+# php8.5-fpm is unused (W7.7); it is tolerated if the unit no longer exists.
+myd2_phpfpm_running: [php8.4-fpm, php8.6-fpm]
+myd2_phpfpm_stopped: [php8.5-fpm]
+
+# Nextcloud stack services that must be enabled and active.
+myd2_stack_services: [nginx, php8.4-fpm, php8.6-fpm, haproxy]
+
+# HAProxy: global log level. HAProxy 3.2 logs httplog (per-request client IPs)
+# at `info`, so `notice` hides them. Changed notice -> info live 2026-12-10
+# (backup /etc/haproxy/haproxy.cfg.bak-20261210-loginfo).
+myd2_haproxy_config: /etc/haproxy/haproxy.cfg
+myd2_haproxy_log_level: info

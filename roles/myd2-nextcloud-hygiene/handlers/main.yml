@@ -1,0 +1,5 @@
+---
+- name: Reload haproxy (myd2)
+  ansible.builtin.systemd:
+    name: haproxy
+    state: reloaded

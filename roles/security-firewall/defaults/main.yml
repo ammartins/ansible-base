@@ -32,95 +32,101 @@ security_firewall_ssh_ports:
 # and the owner's laptop egress from; myD1/myD2 are allowed so a host-to-host
 # jump still works. Remove a source you do not want SSH from.
 security_firewall_ssh_sources:
-  - 188.142.14.189
-  - 95.168.169.75
-  - 95.168.174.67
+  - "{{ owner_home_ip }}"
+  - "{{ myd1_public_ip }}"
+  - "{{ myd2_public_ip }}"
 
 # ------------------------------------------------------------------ MySQL (3306)
 # W1.1: restrict the public MySQL to the fixed client IPs only.
 security_firewall_mysql_enabled: true
 security_firewall_mysql_port: 3306
 # Live-measured mysql.user host column (myvm1, 2026-11-09):
-#   development/pantrydb -> 188.142.14.189 (KPN home)
-#   pantrydb/taco_user   -> 95.168.169.75 (myD1)
-#   backups01            -> 95.168.174.67 (myD2)
+#   development/pantrydb -> <owner_home_ip> (KPN home)
+#   pantrydb/taco_user   -> <myd1_public_ip> (myD1)
+#   backups01            -> <myd2_public_ip> (myD2)
 security_firewall_mysql_sources:
-  - 188.142.14.189
-  - 95.168.169.75
-  - 95.168.174.67
+  - "{{ owner_home_ip }}"
+  - "{{ myd1_public_ip }}"
+  - "{{ myd2_public_ip }}"
 
 # ------------------------------------------------------------------ Postgres (5432)
 # W1.2 companion: restrict the public Postgres. Remote clients:
-#   - AWX (psqlreplicaba) from myD1 (95.168.169.75)
+#   - AWX (psqlreplicaba) from myD1 (<myd1_public_ip>)
 #   - postgres-exporter (monitoring wave 2) from myD1 + myD2, same egress
-#     set as MySQL (security_firewall_mysql_sources). myD2 (95.168.174.67)
+#     set as MySQL (security_firewall_mysql_sources). myD2 (<myd2_public_ip>)
 #     is added for scrape failover, matching the MySQL and node-exporter
 #     patterns. The host itself uses loopback.
 security_firewall_postgres_enabled: true
 security_firewall_postgres_port: 5432
 security_firewall_postgres_sources:
-  - 95.168.169.75   # myD1 (AWX + postgres-exporter egress)
-  - 95.168.174.67   # myD2 (postgres-exporter scrape failover, same set as MySQL)
+  - "{{ myd1_public_ip }}"   # myD1 (AWX + postgres-exporter egress)
+  - "{{ myd2_public_ip }}"   # myD2 (postgres-exporter scrape failover, same set as MySQL)
 # Tailnet (Tailscale) source IPs the monitoring stack connects FROM. The k8s cluster
 # lives on the tailnet, so postgres-exporter reaches Postgres presenting a Tailscale
-# IP (myvm1's own 100.64.74.74 and/or the egress node's, e.g. myD1 100.66.248.93),
+# IP (myvm1's own <myvm1_tailnet_ip> and/or the egress node's, e.g. myD1 <myd1_tailnet_ip>),
 # NOT the public egress IPs above. Empty by default; set per-host (see host_vars/myvm1.yml).
 # Each IP is added to BOTH listen_addresses (Postgres must bind it) and a ufw 5432 rule.
 security_firewall_postgres_tailnet_ips: []
 
 # ------------------------------------------------------------------ Monitoring node-exporter (9100)
 # W1.3: allow Prometheus to scrape node-exporter on this host. The scrape
-# egresses through myD1's public IP (95.168.169.75) - the cluster node VMs
+# egresses through myD1's public IP (<myd1_public_ip>) - the cluster node VMs
 # SNAT through myD1, exactly as the MySQL/Postgres/PgHBA sources above. myD2
-# (95.168.174.67) is included for scrape failover. Both sources are already
+# (<myd2_public_ip>) is included for scrape failover. Both sources are already
 # trusted for the DB ports, so this is the same trust set, not a new exposure.
 # Without this the scrape is dropped by default-deny (observed 2026-11-09:
-# up{instance=...:9100}=0, [UFW BLOCK] SRC=95.168.169.75 DPT=9100 ongoing).
+# up{instance=...:9100}=0, [UFW BLOCK] SRC=<myd1_public_ip> DPT=9100 ongoing).
 security_firewall_exporter_enabled: true
 security_firewall_exporter_port: 9100
 security_firewall_exporter_sources:
-  - 95.168.169.75   # myD1 (Prometheus scrape egress - required)
-  - 95.168.174.67   # myD2 (scrape failover)
+  - "{{ myd1_public_ip }}"   # myD1 (Prometheus scrape egress - required)
+  - "{{ myd2_public_ip }}"   # myD2 (scrape failover)
+# Further exporter ports allowed from the same sources (2026-12-10: myvm1 also
+# serves the fail2ban exporter on 9132 to the same two sources).
+security_firewall_exporter_extra_ports: []
 
-# ------------------------------------------------------------------ Monitoring node-exporter (9100)
-# W1.3: allow Prometheus to scrape node-exporter on this host. The scrape
-# egresses through myD1's public IP (95.168.169.75) - the cluster node VMs
-# SNAT through myD1, exactly as the MySQL/Postgres/PgHBA sources above. myD2
-# (95.168.174.67) is included for scrape failover. Both sources are already
-# trusted for the DB ports, so this is the same trust set, not a new exposure.
-# Without this the scrape is dropped by default-deny (observed 2026-11-09:
-# up{instance=...:9100}=0, [UFW BLOCK] SRC=95.168.169.75 DPT=9100 ongoing).
-security_firewall_exporter_enabled: true
-security_firewall_exporter_port: 9100
-security_firewall_exporter_sources:
-  - 95.168.169.75   # myD1 (Prometheus scrape egress - required)
-  - 95.168.174.67   # myD2 (scrape failover)
+# ------------------------------------------------------------------ Hardening sync 2026-12-10
+# Tailnet (Tailscale) trust: `ufw allow in on <interface>` makes every tailnet
+# peer reach every port on this host, which supersedes per-IP tailnet rules.
+# Off by default so hosts that have not been hardened keep their old behaviour.
+security_firewall_allow_tailscale: false
+security_firewall_tailscale_interface: tailscale0
 
-# ------------------------------------------------------------------ Monitoring node-exporter (9100)
-# W1.3: allow Prometheus to scrape node-exporter on this host. The scrape
-# egresses through myD1's public IP (95.168.169.75) - the cluster node VMs
-# SNAT through myD1, exactly as the MySQL/Postgres/PgHBA sources above. myD2
-# (95.168.174.67) is included for scrape failover. Both sources are already
-# trusted for the DB ports, so this is the same trust set, not a new exposure.
-# Without this the scrape is dropped by default-deny (observed 2026-11-09:
-# up{instance=...:9100}=0, [UFW BLOCK] SRC=95.168.169.75 DPT=9100 ongoing).
-security_firewall_exporter_enabled: true
-security_firewall_exporter_port: 9100
-security_firewall_exporter_sources:
-  - 95.168.169.75   # myD1 (Prometheus scrape egress - required)
-  - 95.168.174.67   # myD2 (scrape failover)
+# Public SSH sources that must NOT have an SSH allow rule any more. Each source
+# is deleted for every port in security_firewall_ssh_ports. Idempotent: a rule
+# that is already absent is a no-op. Removal runs only AFTER the tailnet allow
+# is in place and an assert proves SSH stays reachable (loopback or tailnet).
+security_firewall_ssh_revoked_sources: []
+
+# Extra public TCP ports opened to Anywhere (v4+v6), e.g. myD2: HAProxy metrics
+# 8404 and Nextcloud 80/443.
+security_firewall_public_tcp_ports: []
+
+# MySQL: when security_firewall_mysql_enabled is false, these sources have any
+# leftover 3306 allow rule deleted. (myvm1: MySQL is bound to the tailnet IP
+# only, so every 3306 rule is dead.)
+security_firewall_mysql_revoked_sources: []
+
+# Tailnet-IP Postgres ufw rules (security_firewall_postgres_tailnet_ips) are
+# redundant once `allow in on tailscale0` exists. false = delete them; the IPs
+# still go into listen_addresses.
+security_firewall_postgres_tailnet_ufw_rules: true
+
+# Restart Postgres when listen_addresses changes. Set false on a host where
+# Postgres is intentionally stopped (a restart handler would START it).
+security_firewall_postgres_restart_on_change: true
 
 # ------------------------------------------------------------------ Postgres bind-address (W1.2)
 # The ufw firewall (security_firewall_postgres_sources) is the enforcement
 # point for 5432 - it restricts the public port to AWX's source only. To keep
 # AWX replication working, Postgres must still bind the public IP; binding
-# loopback-only would break AWX (which connects from 95.168.169.75 per pg_hba).
+# loopback-only would break AWX (which connects from <myd1_public_ip> per pg_hba).
 # We therefore bind to BOTH loopback and the public IP: loopback for local,
 # public IP for the firewall-allowed remote client. Set
 # security_firewall_postgres_bind_restrict: false to leave listen_addresses alone.
 security_firewall_postgres_bind_restrict: true
 # Public IP Postgres must keep binding so AWX (myD1) replication still reaches it.
-security_firewall_postgres_public_ip: "62.212.77.72"
+security_firewall_postgres_public_ip: "{{ myvm1_public_ip }}"
 security_firewall_postgres_config: /etc/postgresql/16/main/postgresql.conf
 security_firewall_postgres_version: "16"
 

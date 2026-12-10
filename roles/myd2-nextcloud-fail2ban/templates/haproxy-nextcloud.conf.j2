@@ -1,0 +1,5 @@
+# {{ ansible_managed }}
+# Bans clients hammering Nextcloud auth endpoints (HAProxy log, backend nextcloud_backend).
+[Definition]
+failregex = ^\s*\S+ haproxy\[\d+\]: <HOST>:\d+ \[[^\]]+\] \S+ nextcloud_backend/\S+ \S+ (?:401|429) \d+ \S+ \S+ \S+ \S+ \S+ "[A-Z]+ \S*(?:/ocs/|/login|/index\.php/login|/status\.php|/remote\.php/)\S* [^"]*"$
+ignoreregex =

@@ -1,0 +1,23 @@
+---
+# myvm6 (myvm6-antonio) SSH access + hardening sync 2026-12-10.
+# Tailnet <myvm6_tailnet_ip>, public <myvm6_public_ip>.
+
+# SSH is tailnet-only: public 831 is blocked by ufw, tailnet allowed.
+security_firewall_ssh_ports: [831]
+security_firewall_ssh_sources: []
+security_firewall_ssh_revoked_sources:
+  - "{{ owner_home_ip }}"
+  - "{{ myd1_public_ip }}"
+  - "{{ myd2_public_ip }}"
+security_firewall_allow_tailscale: true
+# No databases here; 9100/9132 are reachable via tailscale0 only (no public
+# exporter rules).
+security_firewall_mysql_enabled: false
+security_firewall_postgres_enabled: false
+security_firewall_postgres_bind_restrict: false
+security_firewall_exporter_enabled: false
+
+# host-hardening: retired accounts (homes are NOT deleted by the role).
+host_hardening_users_absent: [crolo, lucas, youtrack, satisfactory, donna]
+host_hardening_sudoers_groups_absent: [lucas]
+host_hardening_urbackup_purge: true

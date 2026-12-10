@@ -1,40 +1,41 @@
+# All IP addresses are ansible-vault variables (group_vars/all/vault.yml: <host>_public_ip,
+# <host>_tailnet_ip, owner_home_ip, *_cidr, ...). No plaintext IPs in git.
+# 2026-12-10: public SSH (831) is closed on myvm1/myD2/myvm6 (ufw: loopback +
+# tailnet only), so [all-machines] reaches them via their TAILNET IPs; the
+# controller must be on the tailnet. Public IPs: myvm1 <myvm1_public_ip>,
+# myvm6 <myvm6_public_ip>, myD2 <myd2_public_ip> (myD1 is not hardened yet and still
+# uses its public address). [all-machines-init] below is the pre-hardening
+# bootstrap (root, port 22, public IPs) and is intentionally unchanged.
 [all-machines-init]
-myvm122 ansible_ssh_port=22 ansible_ssh_host=62.212.77.72
-myvm622 ansible_ssh_port=22 ansible_ssh_host=213.184.85.240
-myD122 ansible_ssh_port=22 ansible_ssh_host=95.168.169.75
-myD222 ansible_ssh_port=22 ansible_ssh_host=95.168.174.67
+myvm122 ansible_ssh_port=22 ansible_ssh_host={{myvm1_public_ip}}
+myvm622 ansible_ssh_port=22 ansible_ssh_host={{myvm6_public_ip}}
+myD122 ansible_ssh_port=22 ansible_ssh_host={{myd1_public_ip}}
+myD222 ansible_ssh_port=22 ansible_ssh_host={{myd2_public_ip}}
 
 [all-machines]
-myvm1 ansible_ssh_port=831 ansible_ssh_host=62.212.77.72
-myvm6 ansible_ssh_port=831 ansible_ssh_host=213.184.85.240
-myD1 ansible_ssh_port=831 ansible_ssh_host=95.168.169.75
-myD2 ansible_ssh_port=831 ansible_ssh_host=95.168.174.67
+myvm1 ansible_ssh_port=831 ansible_ssh_host={{myvm1_tailnet_ip}}
+myvm6 ansible_ssh_port=831 ansible_ssh_host={{myvm6_tailnet_ip}}
+myD1 ansible_ssh_port=831 ansible_ssh_host={{myd1_public_ip}}
+myD2 ansible_ssh_port=831 ansible_ssh_host={{myd2_tailnet_ip}}
 
 [k8s]
-myD1 ansible_ssh_port=831 ansible_ssh_host=95.168.169.75
-myD2 ansible_ssh_port=831 ansible_ssh_host=95.168.174.67
+myD1 ansible_ssh_port=831 ansible_ssh_host={{myd1_public_ip}}
 
 [k8s-mega]
-myD1 ansible_ssh_port=831 ansible_ssh_host=95.168.169.75
-
-[urbackup]
-myvm1 ansible_ssh_port=831 ansible_ssh_host=62.212.77.72
-myD2 ansible_ssh_port=831 ansible_ssh_host=95.168.174.67
-
-[urbackup-server]
-myD2 ansible_ssh_port=831 ansible_ssh_host=95.168.174.67
-
-[youtrack-server]
-myD2 ansible_ssh_port=831 ansible_ssh_host=95.168.174.67
+myD1 ansible_ssh_port=831 ansible_ssh_host={{myd1_public_ip}}
 
 [nextcloud-server]
-myD2 ansible_ssh_port=831 ansible_ssh_host=95.168.174.67
+myD2 ansible_ssh_port=831 ansible_ssh_host={{myd2_tailnet_ip}}
 
 [mysql-servers]
-myvm1 ansible_ssh_port=831 ansible_ssh_host=62.212.77.72
-
-[audit-donna]
-myvm6 ansible_ssh_port=831 ansible_ssh_host=213.184.85.240
+myvm1 ansible_ssh_port=831 ansible_ssh_host={{myvm1_tailnet_ip}}
 
 [opensearch]
-myD2 ansible_ssh_port=831 ansible_ssh_host=95.168.174.67
+myD2 ansible_ssh_port=831 ansible_ssh_host={{myd2_tailnet_ip}}
+
+# Hosts hardened manually on 2026-12-10 and codified in
+# playbooks/hardening-sync-20261210.yml (per-host values in host_vars/).
+[hardened-20261210]
+myvm1 ansible_ssh_port=831 ansible_ssh_host={{myvm1_tailnet_ip}}
+myD2 ansible_ssh_port=831 ansible_ssh_host={{myd2_tailnet_ip}}
+myvm6 ansible_ssh_port=831 ansible_ssh_host={{myvm6_tailnet_ip}}
