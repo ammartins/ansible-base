@@ -1,0 +1,6 @@
+---
+- name: Restart mysql (host-hardening)
+  ansible.builtin.service:
+    name: "{{ host_hardening_mysql_service }}"
+    state: restarted
+  when: host_hardening_mysql_restart_on_change

@@ -6,7 +6,7 @@
   become: true
   vars:
     exporter_guard_ports: [9100]
-    exporter_guard_allowed_sources: [127.0.0.0/8, 192.168.122.0/24, 95.168.169.75]
+    exporter_guard_allowed_sources: [127.0.0.0/8, "{{ k8s_vm_subnet }}", "{{ myd1_public_ip }}"]
   roles:
     - role: ../roles/exporter-guard
 
@@ -15,6 +15,6 @@
   become: true
   vars:
     exporter_guard_ports: [9100, 9205]
-    exporter_guard_allowed_sources: [127.0.0.0/8, 95.168.169.75, 95.168.174.67]
+    exporter_guard_allowed_sources: [127.0.0.0/8, "{{ myd1_public_ip }}", "{{ myd2_public_ip }}"]
   roles:
     - role: ../roles/exporter-guard

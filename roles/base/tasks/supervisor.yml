@@ -14,9 +14,12 @@
     state: directory
 
 - name: Setup Supervisor config file for node_exporter
-  copy: src={{ item.src }} dest={{ item.dest }}
-  with_items:
-    - { src: 'supervisord_node_exporter.conf', dest: '/etc/supervisor/supervisord.conf' }
+  template:
+    src: supervisord_node_exporter.conf.j2
+    dest: /etc/supervisor/supervisord.conf
+    owner: root
+    group: root
+    mode: "0644"
 
 - name: Start reload
   ansible.builtin.command:

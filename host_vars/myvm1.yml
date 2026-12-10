@@ -3,44 +3,78 @@
 # Owner request 2026-10-25: keep users, reduce places that can connect.
 #
 # Source addresses are LIVE-MEASURED, not guessed (pg_stat_ssl/pg_stat_activity on myvm1,
-# 2026-10-25): every AWX connection arrives from 95.168.169.75. The cluster's node VMs
+# 2026-10-25): every AWX connection arrives from <myd1_public_ip>. The cluster's node VMs
 # (cp-node/worker1-3 = libvirt guests on myD1) SNAT through myD1's WAN IP, so pods on
-# worker1/worker2 present 95.168.169.75 — NOT 95.168.174.67 and never pod/node-internal IPs.
+# worker1/worker2 present <myd1_public_ip> — NOT <myd2_public_ip> and never pod/node-internal IPs.
 # myvm1-itsself: local socket (peer) + loopback rules already cover it; the explicit /32
 # below covers TCP clients that present the host's own public address.
 postgres_hba_allowed_cidrs:
-  - { database: awx, user: psqlreplicaba, address: 62.212.77.72/32 }
-  - { database: awx, user: psqlreplicaba, address: 95.168.169.75/32 }
+  - { database: awx, user: psqlreplicaba, address: "{{ myvm1_public_ip }}/32" }
+  - { database: awx, user: psqlreplicaba, address: "{{ myd1_public_ip }}/32" }
   # Monitoring postgres-exporter (prometheus-stack namespace, monitoring wave 2).
   # Same egress IPs as the MySQL exporter (security_firewall_mysql_sources):
-  # myD1 (95.168.169.75) is the primary; myD2 (95.168.174.67) for failover.
+  # myD1 (<myd1_public_ip>) is the primary; myD2 (<myd2_public_ip>) for failover.
   # hostssl: the exporter uses sslmode=require (traffic crosses the public internet).
   # The exporter connects to the default `postgres` database (--auto-discover-databases).
   # Role `exporter` must be created locally first (see README-monitoring-wave2.md Follow-up B).
-  - { type: hostssl, database: postgres, user: exporter, address: 95.168.169.75/32 }
-  - { type: hostssl, database: postgres, user: exporter, address: 95.168.174.67/32 }
+  - { type: hostssl, database: postgres, user: exporter, address: "{{ myd1_public_ip }}/32" }
+  - { type: hostssl, database: postgres, user: exporter, address: "{{ myd2_public_ip }}/32" }
   # Monitoring postgres-exporter via the TAILNET (2026-11-21). The k8s cluster is
   # on Tailscale, so the exporter reaches Postgres presenting a Tailscale source IP,
   # NOT the public egress IPs above. Live-measured 2026-11-21: the exporter's real
-  # source is myD1's tailnet IP 100.66.248.93 (the egress node), and myvm1's own
-  # tailnet IP 100.64.74.74 (covers connections originating on myvm1). The exporter
+  # source is myD1's tailnet IP <myd1_tailnet_ip> (the egress node), and myvm1's own
+  # tailnet IP <myvm1_tailnet_ip> (covers connections originating on myvm1). The exporter
   # auto-discovers BOTH the `postgres` and `awx` databases, so each DB needs its own
   # grant. hostssl because the exporter uses sslmode=require even over the tailnet.
-  - { type: hostssl, database: postgres, user: exporter, address: 100.64.74.74/32 }
-  - { type: hostssl, database: postgres, user: exporter, address: 100.66.248.93/32 }
-  - { type: hostssl, database: awx,      user: exporter, address: 100.64.74.74/32 }
-  - { type: hostssl, database: awx,      user: exporter, address: 100.66.248.93/32 }
+  - { type: hostssl, database: postgres, user: exporter, address: "{{ myvm1_tailnet_ip }}/32" }
+  - { type: hostssl, database: postgres, user: exporter, address: "{{ myd1_tailnet_ip }}/32" }
+  - { type: hostssl, database: awx,      user: exporter, address: "{{ myvm1_tailnet_ip }}/32" }
+  - { type: hostssl, database: awx,      user: exporter, address: "{{ myd1_tailnet_ip }}/32" }
 
 # Postgres tailnet monitoring sources (roles/security-firewall). These Tailscale IPs
 # are appended to listen_addresses AND get a ufw 5432 allow rule so the in-tailnet
 # postgres-exporter can connect (see postgres_hba grants above). Without them the
 # exporter gets "no pg_hba.conf entry" / connection-refused on the tailnet.
 security_firewall_postgres_tailnet_ips:
-  - 100.64.74.74   # myvm1's own tailnet IP
-  - 100.66.248.93   # myD1 tailnet IP (cluster egress the exporter presents)
+  - "{{ myvm1_tailnet_ip }}"   # myvm1's own tailnet IP
+  - "{{ myd1_tailnet_ip }}"   # myD1 tailnet IP (cluster egress the exporter presents)
 
 # W0 hardening scope (roles/security-ssh/tasks/w0-hardening.yml):
 # myvm1 has no /var/ssl haproxy key material and no antonio kubeconfig; only
 # the forbidden-sshd-port guard (V1-4, the leftover port-1022 sshd) applies.
 security_ssh_ssl_apply: false
 security_ssh_kube_apply: false
+
+# ---------------------------------------------------------------------------
+# Hardening sync 2026-12-10 (manual changes verified live, now codified).
+# Backup of the previous ruleset on the host: /root/ufw-backup-20261210-2210.txt
+# ---------------------------------------------------------------------------
+# Firewall: SSH only via loopback + tailnet; public SSH rules revoked.
+security_firewall_allow_tailscale: true
+security_firewall_ssh_sources: []
+security_firewall_ssh_revoked_sources:
+  - "{{ owner_home_ip }}"
+  - "{{ myd1_public_ip }}"
+  - "{{ myd2_public_ip }}"
+# MySQL is bound to the tailnet IP only, so every 3306 rule is dead: delete them
+# (public sources from security_firewall_mysql_sources + the tailnet ones below).
+security_firewall_mysql_enabled: false
+security_firewall_mysql_revoked_sources:
+  - "{{ myvm1_tailnet_ip }}"
+  - "{{ myd1_tailnet_ip }}"
+# 5432 stays open to the two public sources (role default); the per-IP tailnet
+# 5432 rules are redundant behind `allow in on tailscale0`.
+security_firewall_postgres_tailnet_ufw_rules: false
+# PostgreSQL is intentionally STOPPED (2026-12-10 shutdown pass): a restart
+# handler would start it again, so never restart it from this role.
+security_firewall_postgres_restart_on_change: false
+# 9100 (node_exporter) and 9132 (fail2ban exporter) from the two public sources.
+security_firewall_exporter_extra_ports: [9132]
+
+# host-hardening
+host_hardening_users_absent: [lucas, youtrack, urbackup]
+host_hardening_sudoers_groups_absent: [lucas]
+host_hardening_nologin_users: [postgres]
+host_hardening_services_disabled: [postfix]
+host_hardening_urbackup_purge: true
+host_hardening_mysql_bind_address: "{{ myvm1_tailnet_ip }}"

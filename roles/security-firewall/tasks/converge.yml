@@ -33,6 +33,44 @@
   loop_control:
     label: "{{ item.0 }} -> {{ item.1 }}"
 
+# ------------------------------------------------------------------ Tailnet + public SSH revocation
+# 2026-12-10 hardening: SSH is reachable via loopback and the tailnet only.
+- name: Allow all inbound traffic on the tailnet interface
+  community.general.ufw:
+    rule: allow
+    interface: "{{ security_firewall_tailscale_interface }}"
+    direction: in
+  when: security_firewall_allow_tailscale
+
+- name: Refuse to revoke public SSH rules without another way in
+  ansible.builtin.assert:
+    that:
+      - security_firewall_allow_tailscale or (security_firewall_ssh_sources | length > 0)
+    fail_msg: >-
+      security_firewall_ssh_revoked_sources is set but neither the tailnet
+      allow nor any remaining SSH source exists: that would lock ops out.
+  when: security_firewall_ssh_revoked_sources | length > 0
+
+- name: Remove public SSH allow rules (revoked sources)
+  community.general.ufw:
+    rule: allow
+    port: "{{ item.1 }}"
+    src: "{{ item.0 }}"
+    proto: tcp
+    direction: in
+    delete: true
+  loop: "{{ security_firewall_ssh_revoked_sources | product(security_firewall_ssh_ports) | list }}"
+  loop_control:
+    label: "{{ item.0 }} -> {{ item.1 }}"
+
+- name: Allow public TCP ports (v4+v6)
+  community.general.ufw:
+    rule: allow
+    port: "{{ item }}"
+    proto: tcp
+    direction: in
+  loop: "{{ security_firewall_public_tcp_ports }}"
+
 # ------------------------------------------------------------------ MySQL
 - name: Allow MySQL from source-restricted clients
   community.general.ufw:
@@ -43,6 +81,17 @@
     direction: in
   loop: "{{ security_firewall_mysql_sources }}"
   when: security_firewall_mysql_enabled
+
+- name: Remove dead MySQL allow rules (MySQL not exposed via ufw)
+  community.general.ufw:
+    rule: allow
+    port: "{{ security_firewall_mysql_port }}"
+    src: "{{ item }}"
+    proto: tcp
+    direction: in
+    delete: true
+  loop: "{{ (security_firewall_mysql_sources + security_firewall_mysql_revoked_sources) | unique | list }}"
+  when: not security_firewall_mysql_enabled
 
 # ------------------------------------------------------------------ Postgres
 - name: Allow Postgres from source-restricted clients
@@ -61,11 +110,15 @@
 - name: Allow node-exporter scrape from Prometheus egress sources
   community.general.ufw:
     rule: allow
-    port: "{{ security_firewall_exporter_port }}"
-    src: "{{ item }}"
+    port: "{{ item.1 }}"
+    src: "{{ item.0 }}"
     proto: tcp
     direction: in
-  loop: "{{ security_firewall_exporter_sources }}"
+  loop: >-
+    {{ security_firewall_exporter_sources
+       | product([security_firewall_exporter_port] + security_firewall_exporter_extra_ports) | list }}
+  loop_control:
+    label: "{{ item.0 }} -> {{ item.1 }}"
   when: security_firewall_exporter_enabled
 
 # ------------------------------------------------------------------ Postgres bind-address (W1.2)
@@ -95,4 +148,20 @@
     proto: tcp
     direction: in
   loop: "{{ security_firewall_postgres_tailnet_ips }}"
-  when: security_firewall_postgres_enabled
+  when:
+    - security_firewall_postgres_enabled
+    - security_firewall_postgres_tailnet_ufw_rules
+
+- name: Remove redundant per-IP tailnet Postgres rules (covered by the tailscale0 allow)
+  community.general.ufw:
+    rule: allow
+    port: "{{ security_firewall_postgres_port }}"
+    src: "{{ item }}"
+    proto: tcp
+    direction: in
+    delete: true
+  loop: "{{ security_firewall_postgres_tailnet_ips }}"
+  when:
+    - security_firewall_postgres_enabled
+    - not security_firewall_postgres_tailnet_ufw_rules
+    - security_firewall_allow_tailscale

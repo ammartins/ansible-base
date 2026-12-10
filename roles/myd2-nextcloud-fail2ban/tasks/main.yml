@@ -1,0 +1,24 @@
+---
+- name: Nextcloud abuse filter
+  ansible.builtin.template:
+    src: haproxy-nextcloud.conf.j2
+    dest: /etc/fail2ban/filter.d/haproxy-nextcloud.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart fail2ban (myd2 nextcloud jail)
+
+- name: Nextcloud abuse jail
+  ansible.builtin.template:
+    src: nextcloud-abuse.conf.j2
+    dest: /etc/fail2ban/jail.d/nextcloud-abuse.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart fail2ban (myd2 nextcloud jail)
+
+- name: fail2ban running and enabled
+  ansible.builtin.systemd:
+    name: fail2ban
+    state: started
+    enabled: true

@@ -1,0 +1,27 @@
+---
+# Hardening sync 2026-12-10 (myvm1, myD2, myvm6): codifies the changes that were
+# applied by hand so a normal converge does not revert them.
+#
+#   users lucas/youtrack/... removed, %lucas sudoers line removed, postgres
+#   nologin, postfix disabled, URBackup client purged, MySQL bind (myvm1).
+#
+# Per-host values: host_vars/{myvm1,myD2,myvm6}.yml (host_hardening_*).
+# Companion playbooks (all converge the same state, run them after this one):
+#   playbooks/w1-firewall.yml      ufw (default deny, tailscale0, public SSH removed)
+#   playbooks/w7-myd2.yml          Nextcloud stack + HAProxy log level (myD2)
+#   playbooks/opensearch.yml, opensearch-dashboards.yml   tailnet binds (myD2)
+#   playbooks/base.yml --tags init  node_exporter tailnet bind (myD2)
+#
+# Hosts are reached over the TAILNET (see the hosts file); run from a controller
+# on the tailnet. ALWAYS dry-run first:
+#   ansible-playbook -i hosts playbooks/hardening-sync-20261210.yml --check --diff
+- name: Hardening sync 2026-12-10
+  hosts: hardened-20261210
+  connection: ssh
+  gather_facts: "false"
+  remote_user: antonio
+  become: true
+  max_fail_percentage: 0
+  tags: hardening-sync
+  roles:
+    - { role: ../roles/host-hardening }

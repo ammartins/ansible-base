@@ -66,7 +66,7 @@ fail2ban_sshd_bantime: 600
 fail2ban_sshd_bantime_max: 86400
 
 # Never ban ourselves or the trusted LANs. The management network from the
-# inventory (10.10.10.0/24 on the homelab, plus the VM provider nets below) is
+# inventory (<homelab_lan_cidr> on the homelab, plus the VM provider nets below) is
 # whitelisted; add what you need in group_vars.
 fail2ban_ignore_ip:
   - 127.0.0.1/8

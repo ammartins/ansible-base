@@ -12,7 +12,7 @@ fluent_bit_apt_repo_file: /etc/apt/sources.list.d/fluent-bit.list
 fluent_bit_version: ""  # empty = latest from repo
 
 # --- OpenSearch output -------------------------------------------------------
-fluent_bit_os_host: "{{ opensearch_network_host | default('192.168.122.1') }}"
+fluent_bit_os_host: "{{ opensearch_network_host | default(k8s_vm_gateway_ip) }}"
 fluent_bit_os_port: "{{ opensearch_http_port | default(9200) }}"
 fluent_bit_os_user: "{{ opensearch_admin_user | default('admin') }}"
 fluent_bit_os_password: ""  # MUST come from vault; empty = role fails

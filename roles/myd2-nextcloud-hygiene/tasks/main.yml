@@ -1,17 +1,45 @@
 ---
-# W7.7 (D2-3/D2-10). nginx (Nextcloud) must listen on loopback only and only
-# the PHP-FPM that nginx's upstream points at (8.4) may run. Applied live
-# 2026-11-16 (nginx loopback was already in place since 2026-11-08).
-# Rollback: systemctl enable --now php8.5-fpm
-- name: Assert nginx Nextcloud vhost binds 9099 on loopback only
-  command: grep -E '^\s*listen\s' /etc/nginx/sites-enabled/nextcloud
+# W7.7 (D2-3/D2-10) + hardening sync 2026-12-10. nginx (Nextcloud) must listen
+# on loopback only; the Nextcloud stack (nginx, php8.4-fpm, php8.6-fpm,
+# haproxy) is running; HAProxy logs per-request client IPs (log level info).
+#
+# NOT managed here (no copy of haproxy.cfg in this repo): the HAProxy frontends
+# (*:80, *:443 with /var/ssl/*.pem, <myd2_public_ip>:8404) and the backends
+# nextcloud_backend -> 127.0.0.1:9099 / opensearch_backend -> 127.0.0.1:5601.
+# Rollback: systemctl enable --now php8.5-fpm; restore the haproxy .bak file.
+- name: Assert no nginx vhost binds 9099 beyond loopback
+  ansible.builtin.shell: >-
+    grep -rhE '^\s*listen\s' {{ myd2_nginx_sites_dir | quote }}/ || true
   register: myd2_nginx_listen
   changed_when: false
   check_mode: false
-  failed_when: myd2_nginx_listen.stdout is search('listen\s+(0\.0\.0\.0:|\[::\]:)?9099|listen\s+9099')
+  failed_when: >-
+    myd2_nginx_listen.stdout is search(
+    'listen\s+(0\.0\.0\.0:|\[::\]:|\*:)?' ~ myd2_nginx_loopback_port ~ '\s*(;|\s)')
 
-- name: Unused PHP-FPM (8.5) stopped and disabled
-  service:
-    name: "{{ myd2_unused_phpfpm }}"
+- name: Nextcloud stack services enabled and running
+  ansible.builtin.systemd:
+    name: "{{ item }}"
+    enabled: true
+    state: started
+  loop: "{{ myd2_stack_services }}"
+
+- name: Unused PHP-FPM stopped and disabled (tolerates a missing unit)
+  ansible.builtin.systemd:
+    name: "{{ item }}"
     state: stopped
     enabled: false
+  loop: "{{ myd2_phpfpm_stopped }}"
+  register: myd2_unused_phpfpm_result
+  failed_when:
+    - myd2_unused_phpfpm_result.failed | default(false)
+    - "'Could not find' not in (myd2_unused_phpfpm_result.msg | default(''))"
+    - "'not found' not in (myd2_unused_phpfpm_result.msg | default(''))"
+
+- name: HAProxy global log level is {{ myd2_haproxy_log_level }} (per-request client IPs)
+  ansible.builtin.replace:
+    path: "{{ myd2_haproxy_config }}"
+    regexp: '^(\s*log\s+\S+\s+local0)\s+(?:emerg|alert|crit|err|warning|notice|debug)\s*$'
+    replace: '\1 {{ myd2_haproxy_log_level }}'
+    validate: haproxy -c -f %s
+  notify: Reload haproxy (myd2)

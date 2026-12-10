@@ -9,3 +9,7 @@ base_venv_path: /home/antonioma/python-venv
 # Never use it from a play that runs from this venv; the role refuses then.
 #   ansible-playbook ... -e force_venv_recreate=true --limit <host>
 force_venv_recreate: false
+
+# Address node_exporter (supervisor) listens on. Empty = node_exporter default
+# (all interfaces, :9100). myD2 pins its tailnet IP in host_vars (2026-12-10).
+node_exporter_listen_address: ""

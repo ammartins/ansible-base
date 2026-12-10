@@ -86,7 +86,6 @@
   with_items:
     - { src: 'bashrc', dest: '/root/.bashrc' }
     - { src: 'bashrc', dest: '/home/antonio/.bashrc' }
-    - { src: 'bashrc', dest: '/home/lucas/.bashrc' }
 
 - name: Create src
   file:

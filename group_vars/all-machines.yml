@@ -1,10 +1,10 @@
 ---
 # Trusted management networks: never fail2ban-ban these sources.
-# - homelab LAN (10.10.10.0/24)
+# - homelab LAN (<homelab_lan_cidr>)
 # - joaquim (ansible controller): reaches the fleet from behind NAT, so remote
-#   sshd sees its PUBLIC egress IP (188.142.14.189), not the LAN address.
+#   sshd sees its PUBLIC egress IP (<owner_home_ip>), not the LAN address.
 fail2ban_ignore_ip:
   - 127.0.0.1/8
   - ::1
-  - 10.10.10.0/24
-  - 188.142.14.189
+  - "{{ homelab_lan_cidr }}"
+  - "{{ owner_home_ip }}"

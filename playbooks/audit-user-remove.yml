@@ -12,7 +12,7 @@
 #   - Hosts are reached via the `hosts` inventory (ssh port 831 for myvm6, set
 #     per host there). There is no ansible.cfg and no remote_user, so pass
 #     `-u antonio`; the play sets become itself, `-b` is harmless.
-#   - Strict host-key checking is on (default). myvm6 [213.184.85.240]:831 is
+#   - Strict host-key checking is on (default). myvm6 [<myvm6_public_ip>]:831 is
 #     already in known_hosts here. On a controller that has not seen it, accept
 #     it once with ssh, or `export ANSIBLE_HOST_KEY_CHECKING=False` for the run.
 #
@@ -24,7 +24,7 @@
 #   3. Idempotence, expect changed=0:
 #      ansible-playbook -i hosts playbooks/audit-user-remove.yml --limit myvm6 -u antonio -b
 #   4. Verify (read-only), expect no passwd entry and "No such file":
-#      ssh -p 831 antonio@213.184.85.240 'getent passwd donna; ls -d /home/donna'
+#      ssh -p 831 antonio@<myvm6_public_ip> 'getent passwd donna; ls -d /home/donna'
 #
 # Targeting
 #   - Accounts: hard-coded in vars.audit_user_remove below, so donna needs no -e.

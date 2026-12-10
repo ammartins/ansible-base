@@ -1,5 +1,7 @@
 ---
-# W7.7 myD2: Nextcloud nginx loopback guard + disable unused php8.5-fpm.
+# W7.7 myD2: Nextcloud nginx loopback guard, php-fpm/haproxy running state,
+# HAProxy log level info (hardening sync 2026-12-10), disable unused php8.5-fpm.
+# + fail2ban haproxy-nextcloud jail (roles/myd2-nextcloud-fail2ban).
 #   ansible-playbook -i hosts playbooks/w7-myd2.yml --check --diff
 - name: myD2 Nextcloud hygiene
   hosts: myD2
@@ -8,3 +10,4 @@
   user: root
   roles:
     - { role: ../roles/myd2-nextcloud-hygiene }
+    - { role: ../roles/myd2-nextcloud-fail2ban }

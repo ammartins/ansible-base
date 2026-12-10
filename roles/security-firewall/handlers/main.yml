@@ -8,3 +8,4 @@
   service:
     name: postgresql
     state: restarted
+  when: security_firewall_postgres_restart_on_change

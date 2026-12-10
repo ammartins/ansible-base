@@ -26,7 +26,7 @@ opensearch_transport_port: 9300
 opensearch_allow_nonloopback: false
 # When allow_nonloopback is true, only this subnet + loopback may reach the
 # OpenSearch ports. Set to the K8s pod/node network.
-opensearch_k8s_subnet: 192.168.122.0/24
+opensearch_k8s_subnet: "{{ k8s_vm_subnet }}"
 
 # --- paths ------------------------------------------------------------------
 opensearch_conf_dir: /etc/opensearch
