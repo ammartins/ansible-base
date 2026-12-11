@@ -52,14 +52,18 @@ security_ssh_port: "{{ ansible_port | default(ansible_ssh_port | default(22)) }}
 # Audit follow-up 2026-12-11: bind sshd to the host's tailnet address only.
 # Empty (default) = no ListenAddress line, sshd keeps listening on all
 # addresses (unchanged behaviour). Set per host in host_vars, e.g.
-#   security_ssh_listen_addresses: [100.124.239.80]
+#   security_ssh_listen_addresses: ["{{ vault_<host>_tailnet_ip }}"]
+# Owner policy: IPs are NEVER committed in plaintext. Both values below are
+# mapped from ansible-vault (group_vars/all/vault.yml -> group_vars/all/vars.yml).
 # LOCKOUT WARNING: once applied, sshd is unreachable on the public IP. The
 # ansible inventory (hosts: ansible_ssh_host) must point at the tailnet IP for
 # every later run, and the controller must be on the tailnet.
 security_ssh_listen_addresses: []
-# Tailnet CIDR (Tailscale CGNAT range). Port security_ssh_port/tcp is allowed
-# from here in ufw BEFORE the ListenAddress drop-in is written.
-security_ssh_tailnet_cidr: 100.64.0.0/10
+# Tailnet CIDR (from vault). Port security_ssh_port/tcp is allowed from here in
+# ufw BEFORE the ListenAddress drop-in is written. Must be set (asserted) when
+# security_ssh_listen_addresses is non-empty.
+security_ssh_tailnet_cidr: ""
+
 # Make ssh.service start after tailscaled so the tailnet IP exists when sshd
 # binds (otherwise sshd fails to bind after a reboot = lockout).
 security_ssh_wait_for_tailscaled: true

@@ -1,6 +1,6 @@
 ---
 # Audit follow-up 2026-12-11 (myD2): the haproxy-nextcloud jail banned
-# 62.131.116.153 only on tcp dport {80,443}; the same IP kept reading the
+# one attacker IP only on tcp dport {80,443}; the same IP kept reading the
 # HAProxy stats/metrics port 8404. Ban ALL ports/traffic for banned IPs, and
 # keep them banned for 7 days.
 #

@@ -2,8 +2,3 @@
 # myD2 SSH access (port 831, dedicated ops key).
 ansible_user: antonio
 ansible_ssh_private_key_file: ~/.ssh/id_ed25519_myd2_ops
-
-# Audit follow-up 2026-12-11: sshd listens on the tailnet IP only (port 831 via
-# security_ssh_port). After applying, point ansible_ssh_host (hosts) at this IP.
-security_ssh_listen_addresses:
-  - 100.124.239.80

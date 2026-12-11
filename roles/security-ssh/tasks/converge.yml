@@ -35,6 +35,16 @@
 # waits for tailscaled, (3) only then does the ListenAddress drop-in below get
 # written (validated with sshd -t before it lands; sshd is only RELOADED by the
 # handler, never stopped, so the current session survives).
+- name: Assert the tailnet CIDR is provided (vault) before binding sshd
+  assert:
+    that: security_ssh_tailnet_cidr | length > 0
+    fail_msg: >-
+      security_ssh_listen_addresses is set but security_ssh_tailnet_cidr is
+      empty: without the ufw allow rule the bind would lock us out. Provide
+      vault_tailnet_cidr (group_vars/all/vault.yml) and run with the vault password.
+    quiet: true
+  when: security_ssh_listen_addresses | length > 0
+
 - name: Allow sshd port from the tailnet in ufw BEFORE binding to the tailnet
   community.general.ufw:
     rule: allow

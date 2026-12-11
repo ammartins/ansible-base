@@ -1,0 +1,12 @@
+---
+# Owner policy: NO IP address (public or tailnet) is stored in plaintext in
+# this repo. Values live in the ansible-vault encrypted group_vars/all/vault.yml
+# (vault_* names) and are exposed to roles under these names. Same convention
+# as ansible-acme (group_vars/all/{vars,vault}.yml).
+#   ansible-vault edit group_vars/all/vault.yml --vault-password-file <file>
+#   ansible-playbook -i hosts playbooks/base.yml --vault-password-file <file>
+# The vault password is the one exported as ANSIBLE_VAULT; never commit it.
+security_ssh_tailnet_cidr: "{{ vault_tailnet_cidr }}"
+# Per-host sshd ListenAddress (tailnet IPs). Hosts not listed (e.g. myD1) get
+# [] = unchanged behaviour (sshd keeps listening on all addresses).
+security_ssh_listen_addresses: "{{ vault_ssh_listen_addresses[inventory_hostname] | default([]) }}"
