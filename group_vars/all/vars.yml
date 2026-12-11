@@ -10,3 +10,9 @@ security_ssh_tailnet_cidr: "{{ vault_tailnet_cidr }}"
 # Per-host sshd ListenAddress (tailnet IPs). Hosts not listed (e.g. myD1) get
 # [] = unchanged behaviour (sshd keeps listening on all addresses).
 security_ssh_listen_addresses: "{{ vault_ssh_listen_addresses[inventory_hostname] | default([]) }}"
+
+# fluent-bit log shipping (roles/fluent-bit). Target = myD2 tailnet address;
+# credential = write-only OpenSearch user `log_writer`. Both vault-managed.
+fluent_bit_os_host: "{{ vault_fluent_bit_os_host }}"
+fluent_bit_os_user: log_writer
+fluent_bit_os_password: "{{ vault_fluent_bit_os_password }}"

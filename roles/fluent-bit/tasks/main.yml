@@ -6,12 +6,16 @@
 # 3. Enable + start the service.
 # 4. Verify: service active + OpenSearch index exists.
 
-- name: Assert OpenSearch password is set
+- name: Assert OpenSearch target and password are set
   ansible.builtin.assert:
-    that: fluent_bit_os_password | length > 0
+    that:
+      - fluent_bit_os_password | length > 0
+      - fluent_bit_os_host | length > 0
     fail_msg: >-
-      fluent_bit_os_password is empty. Set ADMIN_LOGIN in the
-      controller environment (e.g. ~/.bashrc).
+      fluent_bit_os_host / fluent_bit_os_password are empty. They come from
+      ansible-vault (vault_fluent_bit_os_host / vault_fluent_bit_os_password via
+      group_vars/all/vars.yml): run with --vault-password-file.
+  no_log: true
 
 # ── package ────────────────────────────────────────────────────────────────
 
@@ -32,42 +36,24 @@
 
 # ── config ─────────────────────────────────────────────────────────────────
 
-- name: Write the Fluent Bit main configuration
+- name: Write the Fluent Bit main configuration (contains the vault-sourced credential)
   ansible.builtin.template:
     src: fluent-bit.conf.j2
     dest: /etc/fluent-bit/fluent-bit.conf
     owner: root
     group: root
     mode: "0640"
+  no_log: true
   notify: Restart fluent-bit
 
-- name: Check if the HAProxy parser block already exists
-  ansible.builtin.command: "grep -c 'BEGIN ANSIBLE MANAGED: haproxy parser' /etc/fluent-bit/parsers.conf"
-  register: parser_check
-  changed_when: false
-  failed_when: false
-
-- name: Remove any haproxy parser lines from parsers.conf
-  ansible.builtin.lineinfile:
-    path: /etc/fluent-bit/parsers.conf
-    regexp: '.*haproxy.*|.*# (BEGIN|END) ANSIBLE MANAGED: haproxy parser.*'
-    state: absent
-  when: parser_check.stdout | default('0') | int > 0
+- name: Deploy structured parsers (fail2ban, systemd, haproxy)
+  ansible.builtin.template:
+    src: parsers-structured.conf.j2
+    dest: /etc/fluent-bit/parsers-structured.conf
+    owner: root
+    group: root
+    mode: "0640"
   notify: Restart fluent-bit
-
-- name: Ensure the HAProxy parser is in parsers.conf
-  ansible.builtin.blockinfile:
-    path: /etc/fluent-bit/parsers.conf
-    marker: "# {mark} ANSIBLE MANAGED: haproxy parser"
-    insertafter: EOF
-    block: |
-      [PARSER]
-          name              haproxy
-          format            regex
-          regex             ^(\S+) (\S+) (\S+) (\S+) (\d+/\d+/\d+) (\S+) (\S+) (\S+) (\d+) (\d+) (\d+)/(\d+)/(\d+)/(\d+) "([^"]+)"
-          time_key          1
-          time_format       %d/%b/%Y
-          time_format_strict off
 
 # ── service ────────────────────────────────────────────────────────────────
 

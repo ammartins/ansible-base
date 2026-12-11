@@ -1,7 +1,8 @@
 ---
 # fluent-bit: host-level log shipper (myD2 system logs → OpenSearch).
 #
-# Ships syslog, fail2ban, and HAProxy logs to the local OpenSearch instance.
+# Ships syslog, auth.log, fail2ban, and HAProxy logs to OpenSearch (myD2).
+# Deployed on myD2 (all inputs) and myvm1/myvm6 (auth + fail2ban only).
 # Managed entirely by Ansible — no hand-editing of /etc/fluent-bit/.
 
 # --- package ----------------------------------------------------------------
@@ -12,25 +13,41 @@ fluent_bit_apt_repo_file: /etc/apt/sources.list.d/fluent-bit.list
 fluent_bit_version: ""  # empty = latest from repo
 
 # --- OpenSearch output -------------------------------------------------------
-fluent_bit_os_host: "{{ opensearch_network_host | default('192.168.122.1') }}"
+# Target address + credential come from ansible-vault via group_vars/all/vars.yml
+# (vault_fluent_bit_os_host = myD2 tailnet address, vault_fluent_bit_os_password =
+# write-only `log_writer` user). Owner policy: no plaintext IPs / passwords in repo.
+fluent_bit_os_host: ""      # MUST be set (group_vars/all/vars.yml -> vault); empty = role fails
 fluent_bit_os_port: "{{ opensearch_http_port | default(9200) }}"
-fluent_bit_os_user: "{{ opensearch_admin_user | default('admin') }}"
+fluent_bit_os_user: log_writer
 fluent_bit_os_password: ""  # MUST come from vault; empty = role fails
+fluent_bit_os_buffer_size: "false"  # default 512 KB http buffer caused "cannot increase buffer" flush failures
 fluent_bit_os_index_prefix: "{{ inventory_hostname | lower }}"
 
 # --- inputs ------------------------------------------------------------------
-# Each entry: { name, tag, path, parser (optional) }
+# Each entry: { name, tag, path, parser (optional), hosts (optional: inventory
+# hostnames the input applies to; omitted = all hosts) }.
+# Every input keeps a sqlite offset DB (db) so a restart resumes instead of
+# re-reading the file from the head (which duplicated documents in OpenSearch).
 fluent_bit_inputs:
   - name: system
     tag: "{{ inventory_hostname | lower }}.system"
     path: /var/log/syslog
+    db: "{{ fluent_bit_storage_path }}/system.db"
+    hosts: [myD2]
   - name: fail2ban
     tag: "{{ inventory_hostname | lower }}.fail2ban"
     path: /var/log/fail2ban.log
+    db: "{{ fluent_bit_storage_path }}/fail2ban.db"
+  - name: auth
+    tag: "{{ inventory_hostname | lower }}.auth"
+    path: /var/log/auth.log
+    db: "{{ fluent_bit_storage_path }}/auth.db"
   - name: haproxy
     tag: "{{ inventory_hostname | lower }}.haproxy"
     path: /var/log/haproxy.log
     parser: haproxy
+    db: "{{ fluent_bit_storage_path }}/haproxy.db"
+    hosts: [myD2]
 
 # --- service -----------------------------------------------------------------
 fluent_bit_service_name: fluent-bit
