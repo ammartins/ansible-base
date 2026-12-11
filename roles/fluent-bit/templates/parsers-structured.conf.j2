@@ -1,0 +1,94 @@
+# Managed by Ansible (roles/fluent-bit) — do not edit by hand.
+# Structured parsers for host-level logs → OpenSearch.
+# NOTE: parser names are prefixed to avoid conflicts with parsers.conf.
+
+# ──────────────────────────────────────────────────────────────────────────────
+# fail2ban: /var/log/fail2ban.log
+# Format: 2026-11-09 14:07:34,390 fail2ban.filter [1624]: INFO    [sshd] Found 203.0.113.10 - 2026-11-09 14:07:34
+# Also:   2026-11-15 00:05:37,905 fail2ban.server [1655]: INFO    rollover performed on /var/log/fail2ban.log
+# ──────────────────────────────────────────────────────────────────────────────
+[PARSER]
+    name              structured_fail2ban
+    format            regex
+    regex             ^(?<log_time>\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2},\d{3}) (?<component>fail2ban\.\w+)\s+\[(?<pid>\d+)\]: (?<severity>\w+)\s+(?<message>.*)$
+    time_key          log_time
+    time_format       %Y-%m-%d %H:%M:%S
+    time_format_strict off
+
+# Extract jail, action, and client_ip from the message field
+[PARSER]
+    name              structured_fail2ban_msg
+    format            regex
+    regex             ^\[(?<jail>\w+)\]\s+(?<action>\w+)\s+(?<client_ip>\d{1,3}(?:\.\d{1,3}){3})\s+-\s+(?<event_time>.*)$
+
+# Fallback for messages without jail/IP (e.g. "rollover performed on ...")
+[PARSER]
+    name              structured_fail2ban_msg_plain
+    format            regex
+    regex             (?<action>\w+)\s+(?<detail>.*)$
+
+# ──────────────────────────────────────────────────────────────────────────────
+# systemd/syslog: /var/log/syslog
+# Format: 2026-11-15T02:42:18.234496+00:00 s10926114 systemd[1]: Started session-906.scope - Session 906 of User antonio.
+# ──────────────────────────────────────────────────────────────────────────────
+[PARSER]
+    name              structured_systemd
+    format            regex
+    regex             ^(?<log_time>\S+) (?<hostname>\S+) (?<service>\w+)\[(?<pid>\d+)\]: (?<message>.*)$
+    time_key          log_time
+    time_format       %Y-%m-%dT%H:%M:%S.%6NZ
+    time_format_strict off
+
+# ──────────────────────────────────────────────────────────────────────────────
+# haproxy: /var/log/haproxy.log
+# Format: 2026-11-14T18:53:39.809471+00:00 s10926114 haproxy[68468]: [WARNING]  (68468) : config : parsing ...
+# ──────────────────────────────────────────────────────────────────────────────
+[PARSER]
+    name              structured_haproxy
+    format            regex
+    regex             ^(?<log_time>\S+) (?<hostname>\S+) (?<service>\w+)\[(?<pid>\d+)\]: \[(?<level>\w+)\]\s+\((?<pid2>\d+)\)\s*:\s*(?<message>.*)$
+    time_key          log_time
+    time_format       %Y-%m-%dT%H:%M:%S.%6NZ
+    time_format_strict off
+
+# Fallback for haproxy lines without [LEVEL] prefix
+[PARSER]
+    name              structured_haproxy_plain
+    format            regex
+    regex             ^(?<log_time>\S+) (?<hostname>\S+) (?<service>\w+)\[(?<pid>\d+)\]: (?<message>.*)$
+    time_key          log_time
+    time_format       %Y-%m-%dT%H:%M:%S.%6NZ
+    time_format_strict off
+
+# ── auth.log (added 2026-12-11): ISO timestamp, sshd-session style service names, sshd field extraction
+[PARSER]
+    name              auth_syslog
+    format            regex
+    regex             ^(?<log_time>\S+) (?<hostname>\S+) (?<service>[^\[: ]+)(?:\[(?<pid>\d+)\])?: (?<message>.*)$
+    time_key          log_time
+    time_format       %Y-%m-%dT%H:%M:%S.%L%z
+
+[PARSER]
+    name              auth_ssh_failed
+    format            regex
+    regex             ^Failed (?<auth_method>\S+) for (?:invalid user )?(?<user>\S+) from (?<src_ip>\S+) port (?<src_port>\d+)
+
+[PARSER]
+    name              auth_ssh_invalid
+    format            regex
+    regex             ^Invalid user (?<user>.*?) from (?<src_ip>\S+) port (?<src_port>\d+)
+
+[PARSER]
+    name              auth_ssh_accepted
+    format            regex
+    regex             ^Accepted (?<auth_method>\S+) for (?<user>\S+) from (?<src_ip>\S+) port (?<src_port>\d+)
+
+[PARSER]
+    name              auth_ssh_closed
+    format            regex
+    regex             ^(?:Connection closed by|Disconnected from|Connection reset by|Received disconnect from)(?: (?:authenticating|invalid))?(?: user (?<user>\S+))? (?<src_ip>\d[0-9a-fA-F\.:]*) port (?<src_port>\d+)
+
+[PARSER]
+    name              f2b_detail_ip
+    format            regex
+    regex             ^(?:Ban|Unban) (?<banned_ip>[0-9a-fA-F\.:]+)

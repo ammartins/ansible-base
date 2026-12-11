@@ -1,30 +1,127 @@
 # Managed by Ansible (roles/fluent-bit) — do not edit by hand.
 # Re-run the playbook to apply changes.
+{% set ns = namespace(items=[], names=[]) %}
+{% for input in fluent_bit_inputs %}
+{% if input.hosts is not defined or inventory_hostname in input.hosts %}
+{% set ns.items = ns.items + [input] %}
+{% set ns.names = ns.names + [input.name] %}
+{% endif %}
+{% endfor %}
+{% set tagbase = inventory_hostname | lower %}
 
 [SERVICE]
     flush             1
     daemon            Off
     log_level         {{ fluent_bit_log_level }}
     parsers_file      parsers.conf
+    parsers_file      parsers-structured.conf
     plugins_file      plugins.conf
     storage.path      {{ fluent_bit_storage_path }}
     storage.sync      normal
     storage.metrics   on
     http_max_buffer   4194304
 
-{% for input in fluent_bit_inputs %}
+{% for input in ns.items %}
 # ── {{ input.name }} ────────────────────────────────────────────────────────
 [INPUT]
     name              tail
     tag               {{ input.tag }}
     path              {{ input.path }}
     read_from_head    true
+{% if input.db is defined %}
+    db                {{ input.db }}
+{% endif %}
 {% if input.parser is defined %}
     parser            {{ input.parser }}
 {% endif %}
 
 {% endfor %}
-{% for input in fluent_bit_inputs %}
+# ── Filters: re-parse the log field into structured fields ─────────────────
+{% if 'fail2ban' in ns.names %}
+
+# fail2ban: extract component, severity, message → then jail, action, client_ip
+[FILTER]
+    name              parser
+    match             {{ tagbase }}.fail2ban
+    key_name          log
+    parser            structured_fail2ban
+    reserve_data      on
+
+[FILTER]
+    name              parser
+    match             {{ tagbase }}.fail2ban
+    key_name          message
+    parser            structured_fail2ban_msg
+    reserve_data      on
+
+[FILTER]
+    name              parser
+    match             {{ tagbase }}.fail2ban
+    key_name          message
+    parser            structured_fail2ban_msg_plain
+    reserve_data      on
+
+# fail2ban Ban/Unban detail → banned_ip
+[FILTER]
+    name              parser
+    match             {{ tagbase }}.fail2ban
+    key_name          detail
+    parser            f2b_detail_ip
+    reserve_data      on
+    preserve_key      on
+{% endif %}
+{% if 'system' in ns.names %}
+
+# systemd/syslog: extract hostname, service, pid, message
+[FILTER]
+    name              parser
+    match             {{ tagbase }}.system
+    key_name          log
+    parser            structured_systemd
+    reserve_data      on
+{% endif %}
+{% if 'auth' in ns.names %}
+
+# auth.log: ISO timestamp + sshd(-session) style service names
+[FILTER]
+    name              parser
+    match             {{ tagbase }}.auth
+    key_name          log
+    parser            auth_syslog
+    reserve_data      on
+    preserve_key      on
+
+# sshd events: user, src_ip, src_port, auth_method
+[FILTER]
+    name              parser
+    match             {{ tagbase }}.auth
+    key_name          message
+    parser            auth_ssh_failed
+    parser            auth_ssh_invalid
+    parser            auth_ssh_accepted
+    parser            auth_ssh_closed
+    reserve_data      on
+    preserve_key      on
+{% endif %}
+{% if 'haproxy' in ns.names %}
+
+# haproxy: extract level, message (primary parser handles [LEVEL] lines)
+[FILTER]
+    name              parser
+    match             {{ tagbase }}.haproxy
+    key_name          log
+    parser            structured_haproxy
+    reserve_data      on
+
+[FILTER]
+    name              parser
+    match             {{ tagbase }}.haproxy
+    key_name          log
+    parser            structured_haproxy_plain
+    reserve_data      on
+{% endif %}
+
+{% for input in ns.items %}
 # ── output: {{ input.name }} → OpenSearch ─────────────────────────────────
 [OUTPUT]
     name              opensearch
@@ -37,6 +134,7 @@
     tls.verify        off
     http_user         {{ fluent_bit_os_user }}
     http_passwd       {{ fluent_bit_os_password }}
+    buffer_size       {{ fluent_bit_os_buffer_size }}
     retry_limit       3
 
 {% endfor %}
