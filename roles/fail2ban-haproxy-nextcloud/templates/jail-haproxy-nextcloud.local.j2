@@ -1,0 +1,8 @@
+# {{ ansible_managed }}
+# Override for the live haproxy-nextcloud jail (audit follow-up 2026-12-11).
+# Original behaviour: ban only tcp dport {80,443}, bantime 86400.
+# Rollback: delete this file and restart fail2ban.
+[{{ fail2ban_hpnc_jail }}]
+banaction = {{ fail2ban_hpnc_banaction }}
+bantime = {{ fail2ban_hpnc_bantime }}
+bantime.maxtime = {{ fail2ban_hpnc_bantime_maxtime }}

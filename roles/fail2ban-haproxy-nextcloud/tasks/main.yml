@@ -1,0 +1,50 @@
+---
+# Order: assert the jail exists (never create a half-defined jail), render the
+# override, validate the whole fail2ban config BEFORE restarting, then verify
+# the live jail. Read-only checks are check_mode: false.
+- name: Read fail2ban jail list
+  command: fail2ban-client status
+  register: fail2ban_hpnc_status
+  changed_when: false
+  check_mode: false
+
+- name: Assert the haproxy-nextcloud jail already exists on this host
+  assert:
+    that: fail2ban_hpnc_status.stdout is search(fail2ban_hpnc_jail)
+    fail_msg: >-
+      Jail {{ fail2ban_hpnc_jail }} is not defined on this host; this role
+      only overrides an existing jail. Define the jail (filter + logpath) first.
+    quiet: true
+
+- name: Write haproxy-nextcloud jail override (all ports, 7 day ban)
+  template:
+    src: jail-haproxy-nextcloud.local.j2
+    dest: "/etc/fail2ban/jail.d/{{ fail2ban_hpnc_jail }}.local"
+    owner: root
+    group: root
+    mode: "0644"
+  register: fail2ban_hpnc_override
+  notify: Restart fail2ban (haproxy-nextcloud)
+
+- name: Validate the complete fail2ban configuration before restarting
+  command: fail2ban-client -t
+  changed_when: false
+  check_mode: false
+  when: fail2ban_hpnc_override is changed and not ansible_check_mode
+
+- name: Apply now so verification sees the new jail
+  meta: flush_handlers
+
+- name: Read live jail ban time and actions
+  command: "fail2ban-client get {{ fail2ban_hpnc_jail }} {{ item }}"
+  loop: [bantime, actions]
+  register: fail2ban_hpnc_live
+  changed_when: false
+  check_mode: false
+  when: not ansible_check_mode
+
+- name: Assert live jail uses a 7 day ban
+  assert:
+    that: (fail2ban_hpnc_live.results | selectattr('item', 'equalto', 'bantime') | first).stdout | trim == fail2ban_hpnc_bantime | string
+    quiet: true
+  when: not ansible_check_mode

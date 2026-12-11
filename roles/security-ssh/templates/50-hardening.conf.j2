@@ -22,3 +22,12 @@ AllowTcpForwarding {{ 'yes' if security_ssh_allow_tcp_forwarding else 'no' }}
 Banner {{ security_ssh_banner_path }}
 MACs -{{ security_ssh_removed_macs | join(',') }}
 KexAlgorithms -{{ security_ssh_removed_kex | join(',') }}
+
+{% if security_ssh_listen_addresses | length > 0 %}
+# Audit follow-up 2026-12-11: listen on the tailnet address(es) only. The port
+# is set by the ssh role (Port in sshd_config); ListenAddress carries it
+# explicitly so this file alone fixes both address and port.
+{% for addr in security_ssh_listen_addresses %}
+ListenAddress {{ addr }}:{{ security_ssh_port }}
+{% endfor %}
+{% endif %}
