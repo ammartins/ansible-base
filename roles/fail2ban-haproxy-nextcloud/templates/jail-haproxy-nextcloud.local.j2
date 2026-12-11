@@ -3,6 +3,6 @@
 # Original behaviour: ban only tcp dport {80,443}, bantime 86400.
 # Rollback: delete this file and restart fail2ban.
 [{{ fail2ban_hpnc_jail }}]
-action = {{ fail2ban_hpnc_action }}
+banaction = {{ fail2ban_hpnc_banaction }}
 bantime = {{ fail2ban_hpnc_bantime }}
 bantime.maxtime = {{ fail2ban_hpnc_bantime_maxtime }}
