@@ -1,0 +1,19 @@
+---
+# Audit follow-up 2026-12-11 (myD2): the haproxy-nextcloud jail banned
+# 62.131.116.153 only on tcp dport {80,443}; the same IP kept reading the
+# HAProxy stats/metrics port 8404. Ban ALL ports/traffic for banned IPs, and
+# keep them banned for 7 days.
+#
+# This role only OVERRIDES action + ban time of the existing jail through
+# jail.d/haproxy-nextcloud.local (read after jail.conf, jail.local and
+# jail.d/*.conf). The jail's filter/logpath/maxretry (live: maxretry 10,
+# banaction nftables) are not managed in any repo yet and are left alone.
+fail2ban_hpnc_jail: haproxy-nextcloud
+# fail2ban's nftables action with type=allports: drops every protocol/port.
+fail2ban_hpnc_action: "nftables[type=allports, name={{ fail2ban_hpnc_jail }}]"
+# 7 days (was 86400 = 1 day).
+fail2ban_hpnc_bantime: 604800
+# jail.local sets bantime.increment=true with bantime.maxtime=86400 in
+# [DEFAULT]; that cap would silently shorten a 7-day ban back to 1 day, so
+# raise it for this jail.
+fail2ban_hpnc_bantime_maxtime: "{{ fail2ban_hpnc_bantime }}"

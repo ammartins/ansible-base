@@ -1,0 +1,10 @@
+---
+# Audit follow-up 2026-12-11: haproxy-nextcloud jail bans all ports, 7 days.
+#   ansible-playbook -i hosts playbooks/fail2ban-haproxy-nextcloud.yml --check --diff
+- name: myD2 fail2ban haproxy-nextcloud jail widening
+  hosts: myD2
+  connection: ssh
+  gather_facts: "false"
+  user: root
+  roles:
+    - { role: ../roles/fail2ban-haproxy-nextcloud }

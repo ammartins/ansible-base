@@ -30,6 +30,72 @@
     group: root
     mode: "0644"
 
+# ------------------------------------------------- tailnet-only bind (lockout-safe)
+# Order matters: (1) ufw allows sshd's port from the tailnet, (2) ssh.service
+# waits for tailscaled, (3) only then does the ListenAddress drop-in below get
+# written (validated with sshd -t before it lands; sshd is only RELOADED by the
+# handler, never stopped, so the current session survives).
+- name: Allow sshd port from the tailnet in ufw BEFORE binding to the tailnet
+  community.general.ufw:
+    rule: allow
+    port: "{{ security_ssh_port | string }}"
+    proto: tcp
+    src: "{{ security_ssh_tailnet_cidr }}"
+    direction: in
+    comment: "sshd from tailnet (security-ssh role)"
+  when: security_ssh_listen_addresses | length > 0
+
+- name: Ensure the ssh.service drop-in directory exists
+  file:
+    path: /etc/systemd/system/ssh.service.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  when:
+    - security_ssh_listen_addresses | length > 0
+    - security_ssh_wait_for_tailscaled
+
+- name: Make ssh.service start after tailscaled (tailnet IP must exist at bind)
+  copy:
+    dest: /etc/systemd/system/ssh.service.d/10-tailnet-bind.conf
+    content: |
+      # {{ ansible_managed }}
+      [Unit]
+      Wants=tailscaled.service
+      After=tailscaled.service network-online.target
+      [Service]
+      Restart=on-failure
+      RestartSec=5
+    owner: root
+    group: root
+    mode: "0644"
+  register: security_ssh_tailnet_unit
+  when:
+    - security_ssh_listen_addresses | length > 0
+    - security_ssh_wait_for_tailscaled
+
+- name: Reload systemd for the ssh.service drop-in
+  systemd:
+    daemon_reload: true
+  when: security_ssh_tailnet_unit is changed
+
+- name: Refuse to bind sshd to a tailnet IP this host does not own
+  command: "ip -o addr show"
+  register: security_ssh_ip_addr
+  changed_when: false
+  check_mode: false
+  when: security_ssh_listen_addresses | length > 0
+
+- name: Assert every ListenAddress is configured on this host
+  assert:
+    that:
+      - security_ssh_ip_addr.stdout is search(item ~ '/')
+    fail_msg: "{{ item }} is not an address of this host; binding sshd to it would lock us out."
+    quiet: true
+  loop: "{{ security_ssh_listen_addresses }}"
+  when: security_ssh_listen_addresses | length > 0
+
 - name: Write sshd hardening drop-in
   template:
     src: 50-hardening.conf.j2
@@ -151,6 +217,9 @@
       - security_ssh_sshd_effective.stdout is not search('(?im)^macs\s+.*(hmac-sha1|umac-64)')
       - security_ssh_sshd_effective.stdout is not search('(?im)^kexalgorithms\s+.*(diffie-hellman-group14|diffie-hellman-group-exchange)')
       - security_ssh_sshd_effective.stdout is search('(?im)^banner\s+' ~ security_ssh_banner_path ~ '\s*$')
+      - (security_ssh_listen_addresses | length == 0) or
+        ((security_ssh_sshd_effective.stdout | regex_findall('(?im)^listenaddress\s+(\S+)') | sort)
+         == (security_ssh_listen_addresses | map('regex_replace', '$', ':' ~ security_ssh_port) | list | sort))
       - security_ssh_sshd_effective.stdout is search('(?im)^clientalivecountmax\s+' ~ security_ssh_client_alive_count_max ~ '\s*$')
     fail_msg: >-
       Effective sshd config (sshd -T) does not match the security-ssh
