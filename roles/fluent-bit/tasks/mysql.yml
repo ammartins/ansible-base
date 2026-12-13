@@ -1,0 +1,38 @@
+---
+# MySQL additions only: parsers + include file, then a service restart.
+# Wiring into fluent-bit.conf: the main config must contain
+#   @INCLUDE fluent-bit-mysql.conf     and     parsers_file parsers-mysql.conf
+# (the live myvm1 config carries the same blocks inline; this is the Ansible form).
+
+- name: Deploy the MySQL parsers file
+  ansible.builtin.copy:
+    src: parsers-mysql.conf
+    dest: /etc/fluent-bit/parsers-mysql.conf
+    owner: root
+    group: root
+    mode: "0640"
+  notify: Restart fluent-bit
+
+- name: Deploy the MySQL inputs/filters/outputs include
+  ansible.builtin.template:
+    src: fluent-bit-mysql.conf.j2
+    dest: /etc/fluent-bit/fluent-bit-mysql.conf
+    owner: root
+    group: root
+    mode: "0640"
+  notify: Restart fluent-bit
+
+- name: Ensure parsers_file parsers-mysql.conf is referenced in [SERVICE]
+  ansible.builtin.lineinfile:
+    path: /etc/fluent-bit/fluent-bit.conf
+    insertafter: '^\s*parsers_file\s+'
+    line: "    parsers_file      parsers-mysql.conf"
+    regexp: '^\s*parsers_file\s+parsers-mysql\.conf'
+  notify: Restart fluent-bit
+
+- name: Ensure the MySQL include is present in fluent-bit.conf
+  ansible.builtin.lineinfile:
+    path: /etc/fluent-bit/fluent-bit.conf
+    line: "@INCLUDE fluent-bit-mysql.conf"
+    insertafter: EOF
+  notify: Restart fluent-bit

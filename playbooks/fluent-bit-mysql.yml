@@ -1,0 +1,32 @@
+---
+# fluent-bit on myvm1: ship the MySQL error log + general log to OpenSearch
+# (indices myvm1-mysql, myvm1-general).  Needs playbooks/mysql-logging.yml first.
+#
+# fluent_bit_os_host / fluent_bit_os_user / fluent_bit_os_password MUST come from
+# ansible-vault (write-only user log_writer, role log_ingest).  Nothing is
+# defaulted or committed in plaintext here.
+#
+# NOTE: roles/fluent-bit still drifts from the live myvm1 config for auth/fail2ban
+# inputs (see log-shipping report 2026-12-11); this playbook only deploys the
+# mysql additions (tasks/mysql.yml), via the include files, and does not rewrite
+# /etc/fluent-bit/fluent-bit.conf.
+#
+#   ansible-playbook playbooks/fluent-bit-mysql.yml --limit myvm1 --check --diff
+- name: Ship MySQL logs to OpenSearch
+  hosts: mysql-servers
+  user: root
+  gather_facts: true
+  vars:
+    fluent_bit_mysql_enabled: true
+  tasks:
+    - name: Assert vaulted connection settings are present
+      ansible.builtin.assert:
+        that:
+          - fluent_bit_os_host | length > 0
+          - fluent_bit_os_user | length > 0
+          - fluent_bit_os_password | length > 0
+        fail_msg: set fluent_bit_os_host/user/password in the vault
+    - name: Deploy the fluent-bit MySQL additions
+      ansible.builtin.include_role:
+        name: "{{ playbook_dir }}/../roles/fluent-bit"
+        tasks_from: mysql.yml

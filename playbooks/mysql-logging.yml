@@ -1,0 +1,12 @@
+---
+# MySQL server logging (roles/mysql-logging): log_error_verbosity=3 + general_log.
+# Scope: myvm1 (group mysql-servers).  Shipping: playbooks/fluent-bit-mysql.yml.
+#
+#   ansible-playbook playbooks/mysql-logging.yml --limit myvm1 --check --diff
+#   ansible-playbook playbooks/mysql-logging.yml --limit myvm1     # owner only; restarts mysql
+- name: Enable MySQL error-log verbosity and general_log
+  hosts: mysql-servers
+  user: root                      # repo convention (see playbooks/base.yml)
+  gather_facts: true
+  roles:
+    - { role: ../roles/mysql-logging }

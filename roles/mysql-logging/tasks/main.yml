@@ -1,0 +1,47 @@
+---
+# mysql-logging: MySQL error-log verbosity + general_log to file, with logrotate.
+# Shipping to OpenSearch is done by roles/fluent-bit (fluent_bit_mysql_enabled).
+#
+# Prove first:  ansible-playbook playbooks/mysql-logging.yml --limit myvm1 --check --diff
+# Verify live:  sudo mysql -e "SELECT @@log_error_verbosity, @@general_log"
+
+- name: Ensure the general log file exists with safe ownership
+  ansible.builtin.file:
+    path: "{{ mysql_logging_general_log_file }}"
+    state: touch
+    owner: "{{ mysql_logging_log_owner }}"
+    group: "{{ mysql_logging_log_group }}"
+    mode: "0640"
+    modification_time: preserve
+    access_time: preserve
+  when: mysql_logging_general_log | bool
+
+- name: Write the mysqld logging drop-in
+  ansible.builtin.template:
+    src: 99-logging.cnf.j2
+    dest: "{{ mysql_logging_conf_file }}"
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart mysql
+
+- name: Install logrotate config for the general log
+  ansible.builtin.template:
+    src: mysql-general.logrotate.j2
+    dest: "{{ mysql_logging_logrotate_file }}"
+    owner: root
+    group: root
+    mode: "0644"
+  when: mysql_logging_general_log | bool
+
+- name: Flush handlers so the restart happens before verification
+  ansible.builtin.meta: flush_handlers
+
+- name: Verify the logging variables are active
+  ansible.builtin.command: >-
+    mysql -N -e "SELECT @@log_error_verbosity, @@general_log"
+  register: mysql_logging_check
+  changed_when: false
+  failed_when: >-
+    mysql_logging_check.stdout.split() !=
+    [mysql_logging_error_verbosity | string, (1 if mysql_logging_general_log else 0) | string]

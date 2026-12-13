@@ -1,0 +1,65 @@
+# Managed by Ansible (roles/fluent-bit) — MySQL error log + general log.
+# Included from fluent-bit.conf when fluent_bit_mysql_enabled is true.
+
+[INPUT]
+    name              tail
+    tag               {{ fluent_bit_mysql_tag_prefix }}.mysql
+    path              {{ fluent_bit_mysql_error_log }}
+    read_from_head    true
+    db                {{ fluent_bit_storage_path }}/mysql-error.db
+
+[INPUT]
+    name              tail
+    tag               {{ fluent_bit_mysql_tag_prefix }}.general
+    path              {{ fluent_bit_mysql_general_log }}
+    read_from_head    true
+    db                {{ fluent_bit_storage_path }}/mysql-general.db
+
+[FILTER]
+    name              parser
+    match             {{ fluent_bit_mysql_tag_prefix }}.mysql
+    key_name          log
+    parser            mysql_error
+    reserve_data      on
+
+[FILTER]
+    name              parser
+    match             {{ fluent_bit_mysql_tag_prefix }}.mysql
+    key_name          message
+    parser            mysql_access_denied
+    parser            mysql_aborted_conn
+    reserve_data      on
+    preserve_key      on
+
+[FILTER]
+    name              parser
+    match             {{ fluent_bit_mysql_tag_prefix }}.general
+    key_name          log
+    parser            mysql_general
+    reserve_data      on
+
+[FILTER]
+    name              parser
+    match             {{ fluent_bit_mysql_tag_prefix }}.general
+    key_name          argument
+    parser            mysql_general_connect
+    parser            mysql_access_denied
+    reserve_data      on
+    preserve_key      on
+
+{% for idx in ['mysql', 'general'] %}
+[OUTPUT]
+    name              opensearch
+    match             {{ fluent_bit_mysql_tag_prefix }}.{{ idx }}
+    host              {{ fluent_bit_os_host }}
+    port              {{ fluent_bit_os_port }}
+    index             {{ fluent_bit_os_index_prefix }}-{{ idx }}
+    suppress_type_name on
+    tls               on
+    tls.verify        off
+    http_user         {{ fluent_bit_os_user }}
+    http_passwd       {{ fluent_bit_os_password }}
+    buffer_size       false
+    retry_limit       3
+
+{% endfor %}

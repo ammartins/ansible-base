@@ -1,0 +1,17 @@
+# Managed by Ansible (roles/mysql-logging)
+{{ mysql_logging_general_log_file }} {
+    daily
+    rotate {{ mysql_logging_logrotate_rotate }}
+    compress
+    delaycompress
+    missingok
+    notifempty
+    create 640 {{ mysql_logging_log_owner }} {{ mysql_logging_log_group }}
+    postrotate
+        # logrotate runs as root: mysqladmin authenticates via root's unix socket /
+        # /root/.my.cnf. No password is embedded here.  If root cannot log in this
+        # way the flush fails silently (|| true) and mysqld keeps the old inode —
+        # see README note in the role tasks.
+        /usr/bin/mysqladmin flush-logs general >/dev/null 2>&1 || true
+    endscript
+}

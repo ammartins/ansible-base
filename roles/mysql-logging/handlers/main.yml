@@ -1,0 +1,6 @@
+---
+- name: Restart mysql
+  ansible.builtin.service:
+    name: mysql
+    state: restarted
+  when: mysql_logging_restart_on_change | bool

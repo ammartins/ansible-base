@@ -41,3 +41,11 @@ fluent_bit_storage_path: /var/lib/fluent-bit
 # After converge: check that the service is active and at least one index
 # exists in OpenSearch.
 fluent_bit_verify: true
+
+# --- MySQL logs (opt-in; used by playbooks/fluent-bit-mysql.yml) ---------------
+# Ships /var/log/mysql/{error,general}.log to <prefix>-mysql / <prefix>-general.
+# Requires roles/mysql-logging on the host.
+fluent_bit_mysql_enabled: false
+fluent_bit_mysql_tag_prefix: "{{ inventory_hostname | lower }}"
+fluent_bit_mysql_error_log: /var/log/mysql/error.log
+fluent_bit_mysql_general_log: /var/log/mysql/general.log

@@ -1,0 +1,29 @@
+---
+# mysql-logging: extra MySQL 8.4 server logging so connections / failed logins
+# are recorded and can be shipped to OpenSearch by fluent-bit (roles/fluent-bit,
+# fluent_bit_mysql_enabled).  Owner-approved 2026-12-14 (option B2 + B1).
+#
+# Writes a drop-in under /etc/mysql/mysql.conf.d/ (read after mysqld.cnf) so the
+# distro/other-managed mysqld.cnf is not edited.
+
+mysql_logging_conf_file: /etc/mysql/mysql.conf.d/99-logging.cnf
+
+# B1: error log verbosity 3 = errors + warnings + notes (logs "Access denied").
+mysql_logging_error_verbosity: 3
+
+# B2: general_log = every connection + statement.  Volume grows with query rate;
+# check disk after 24h.  Set false to turn it off.
+mysql_logging_general_log: true
+mysql_logging_general_log_file: /var/log/mysql/general.log
+
+# Group that fluent-bit / operators read the logs with (file mode 0640).
+mysql_logging_log_owner: mysql
+mysql_logging_log_group: adm
+
+# logrotate for general.log (error.log is already covered by mysql-server's logrotate).
+mysql_logging_logrotate_file: /etc/logrotate.d/mysql-general
+mysql_logging_logrotate_rotate: 7
+
+# Restart mysql when the drop-in changes.  If false, apply at runtime with
+#   SET PERSIST log_error_verbosity=3; SET PERSIST general_log=ON; ...
+mysql_logging_restart_on_change: true

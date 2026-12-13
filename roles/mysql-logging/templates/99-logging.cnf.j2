@@ -1,0 +1,6 @@
+# Managed by Ansible (roles/mysql-logging) — do not edit by hand.
+[mysqld]
+log_error_verbosity = {{ mysql_logging_error_verbosity }}
+general_log         = {{ 1 if mysql_logging_general_log else 0 }}
+general_log_file    = {{ mysql_logging_general_log_file }}
+log_output          = FILE
